@@ -35,3 +35,5 @@
 | B12 | Validation library | **zod** for request validation (typed schemas, used by both validators and DTO types). |
 | B13 | Service metadata | `name` + `status` only for v1. Extra metadata (description, repo URL, tier) is future scope. |
 | B14 | Hosting | Deferred to M11; free tier only, with the owner's explicit approval for each step. |
+| B15 | Backend web framework | **Express 5** (`express@^5.3`, `@types/express@^5.0`), owner-directed switch from M0's initial Express 4 pin. `02-system-architecture.md`'s module boundaries, the `authz`/middleware-factory pattern, and the request lifecycle in `02` §3 are otherwise unaffected. M0's lint/typecheck/build gates were re-run and stayed green after the switch. |
+| B16 | Frontend linter | **oxlint** (the current `npm create vite@latest react-ts` template's default `lint` script), kept as scaffolded in M0 rather than replaced with a hand-rolled ESLint flat config. `CLAUDE.md` §5 names no specific frontend linter, so this is not a deviation from it. |

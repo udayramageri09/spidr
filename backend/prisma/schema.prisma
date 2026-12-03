@@ -1,0 +1,155 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum WorkspaceType {
+  TEAM
+  PERSONAL
+}
+
+enum MemberRole {
+  LEAD
+  DEVELOPER
+}
+
+enum ServiceStatus {
+  ACTIVE
+  INACTIVE
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  name         String   @db.VarChar(100)
+  email        String   @unique @db.VarChar(255)
+  passwordHash String   @db.VarChar(255)
+  tokenVersion Int      @default(0) // revocation nonce -- see docs/architecture/06-security-architecture.md §2.
+  // Incremented on password change / explicit "log out everywhere";
+  // included in the JWT payload and checked on every request.
+  createdAt    DateTime @default(now())
+
+  ownedWorkspaces Workspace[]       @relation("WorkspaceOwner")
+  ledDomains      Domain[]          @relation("DomainLead")
+  memberships     WorkspaceMember[]
+
+  @@map("users")
+}
+
+model Workspace {
+  id        Int           @id @default(autoincrement())
+  name      String        @db.VarChar(150)
+  type      WorkspaceType
+  ownerId   Int
+  createdAt DateTime      @default(now())
+
+  owner        User              @relation("WorkspaceOwner", fields: [ownerId], references: [id], onDelete: Restrict)
+  domains      Domain[]
+  services     Service[]
+  dependencies Dependency[]
+  members      WorkspaceMember[]
+  invites      WorkspaceInvite[]
+
+  // Enforces per-owner uniqueness for PERSONAL workspace names (directly expressible).
+  // TEAM-name global uniqueness is NOT enforced at the DB level -- MySQL/Prisma has no
+  // native partial/conditional unique index. Per docs/architecture/03-database-design.md
+  // §5, this is an accepted, flagged residual risk (app-level pre-check inside the
+  // creation transaction, decision log A3), not an oversight.
+  @@unique([ownerId, name, type], map: "uq_workspace_owner_name_type")
+  @@index([ownerId])
+  @@map("workspaces")
+}
+
+model Domain {
+  id          Int      @id @default(autoincrement())
+  workspaceId Int
+  name        String   @db.VarChar(150)
+  leadUserId  Int
+  createdAt   DateTime @default(now())
+
+  workspace Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  lead      User              @relation("DomainLead", fields: [leadUserId], references: [id], onDelete: Restrict)
+  services  Service[]
+  members   WorkspaceMember[]
+  invites   WorkspaceInvite[]
+
+  @@unique([workspaceId, name], map: "uq_domain_workspace_name")
+  @@index([leadUserId])
+  @@map("domains")
+}
+
+model Service {
+  id          Int           @id @default(autoincrement())
+  workspaceId Int
+  domainId    Int
+  name        String        @db.VarChar(150)
+  status      ServiceStatus @default(ACTIVE)
+  createdAt   DateTime      @default(now())
+
+  workspace     Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  domain        Domain       @relation(fields: [domainId], references: [id], onDelete: Restrict)
+  outgoingEdges Dependency[] @relation("DependencySource")
+  incomingEdges Dependency[] @relation("DependencyTarget")
+
+  @@unique([workspaceId, name], map: "uq_service_workspace_name")
+  @@index([domainId])
+  @@map("services")
+}
+
+model Dependency {
+  id          Int      @id @default(autoincrement())
+  workspaceId Int
+  sourceId    Int // the service that DEPENDS ON targetId -- source -> target means
+  // source depends on target (docs/architecture/05-graph-algorithm-spec.md).
+  // Blast-radius analysis traverses the REVERSE of this adjacency.
+  targetId    Int
+  createdAt   DateTime @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  source    Service   @relation("DependencySource", fields: [sourceId], references: [id], onDelete: Restrict)
+  target    Service   @relation("DependencyTarget", fields: [targetId], references: [id], onDelete: Restrict)
+
+  @@unique([workspaceId, sourceId, targetId], map: "uq_dependency_edge")
+  @@index([targetId])
+  @@map("dependencies")
+}
+
+model WorkspaceMember {
+  id          Int        @id @default(autoincrement()) // surrogate key -- see
+  // docs/architecture/03-database-design.md §4:
+  // the direct fix for the original project's
+  // removeDeveloper id-conflation bug.
+  workspaceId Int
+  domainId    Int
+  userId      Int
+  role        MemberRole
+  joinedAt    DateTime   @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  domain    Domain    @relation(fields: [domainId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([workspaceId, domainId, userId], map: "uq_membership")
+  @@index([userId])
+  @@map("workspace_members")
+}
+
+model WorkspaceInvite {
+  id          Int        @id @default(autoincrement())
+  workspaceId Int
+  domainId    Int?
+  role        MemberRole
+  code        String     @unique @db.VarChar(32)
+  expiresAt   DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime   @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  domain    Domain?   @relation(fields: [domainId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, role])
+  @@map("workspace_invites")
+}
