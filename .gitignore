@@ -1,4 +1,3 @@
-@"
 node_modules/
 dist/
 build/
@@ -9,5 +8,4 @@ coverage/
 .claude/settings.local.json
 *.log
 .DS_Store
-"@ | Set-Content .gitignore -Encoding utf8
-git status --ignored
+.vscode/
