@@ -1,31 +1,32 @@
 # SPIDR — Implementation Tracker
 
-This file tracks real implementation progress. It is updated as milestones actually progress — per CLAUDE.md §14, "Update `docs/IMPLEMENTATION_TRACKER.md` when a milestone is completed." Full detail (objectives, files, tests, learning goals) for every milestone lives in [`docs/roadmap/implementation-roadmap.md`](roadmap/implementation-roadmap.md); this table is the at-a-glance status view.
+This file tracks real implementation progress. Update it when a milestone is completed (CLAUDE.md §14). Full detail for every milestone lives in [`docs/roadmap/implementation-roadmap.md`](roadmap/implementation-roadmap.md). Decisions that override earlier architecture text are in [`docs/architecture/08-decision-log.md`](architecture/08-decision-log.md).
 
-**Current phase:** Phase 2 (Target Architecture and Implementation Planning) complete, awaiting review. **No implementation milestone has been started.**
+**Current phase:** Phase 3 (Implementation). The Phase 2 architecture was approved on 2026-12-03 (decision log A5). Build mode: Claude implements, and the owner reviews and commits (decision log A8). The target is all milestones by 2026-12-07.
 
 | # | Milestone | Status | Notes |
 |---|---|---|---|
-| M0 | Project Scaffolding & Tooling | NOT STARTED | — |
-| M1 | Database Foundation | NOT STARTED | — |
-| M2 | Authentication | NOT STARTED | — |
-| M3 | Authorization Foundation | NOT STARTED | Hard dependency for every milestone below it — see roadmap "Cross-Milestone Notes" |
-| M4 | Workspace Management (incl. cloning endpoint + auth gate) | NOT STARTED | — |
-| M5 | Domain & Service Management, Membership & Invites | NOT STARTED | — |
-| M6 | Dependency Management & Graph Visualization | NOT STARTED | — |
-| M7 | Graph Algorithm Module & Blast-Radius Analysis | NOT STARTED | — |
-| M8 | Workspace Cloning (completion/hardening) | NOT STARTED | — |
-| M9 | Frontend Pages, Polish, and Accessibility | NOT STARTED | — |
-| M10 | Testing Hardening & End-to-End | NOT STARTED | — |
-| M11 | DevOps: Compose, CI/CD, Deployment | NOT STARTED | — |
+| M0 | Project Scaffolding & Tooling | NOT STARTED | Day 1 |
+| M1 | Database Foundation | NOT STARTED | Day 1 · Int PKs, tokenVersion (A2, A4) |
+| M2 | Authentication | NOT STARTED | Day 1 |
+| M3 | Authorization Foundation | NOT STARTED | Day 2 · 404/403 rule (A1). Hard dependency for M4–M11 |
+| M4 | Workspace Management (incl. clone endpoint + auth gate) | NOT STARTED | Day 2 |
+| M5 | Domain & Service Management, Membership & Invites | NOT STARTED | Day 2 · B1–B3 |
+| M6 | Dependency Management & Graph Visualization | NOT STARTED | Day 3 |
+| M7 | Graph Algorithm Module & Blast-Radius Analysis | NOT STARTED | Day 3 · B8, B9 |
+| M8 | Workspace Cloning (completion/hardening) | NOT STARTED | Day 3 |
+| M9 | Frontend Pages, Polish, and Accessibility | NOT STARTED | Day 4 |
+| M10 | Testing Hardening & End-to-End | NOT STARTED | Day 4 |
+| M11 | DevOps: Compose, CI/CD, Deployment | NOT STARTED | Day 4 · hosting deferred (B14) |
+
+Status values: NOT STARTED · IN PROGRESS · DONE (all quality gates passed, results recorded) · DONE WITH KNOWN ISSUES (listed in Notes).
 
 ## Phase History
 
 | Phase | Deliverable | Status |
 |---|---|---|
 | Phase 1 — Original Source Audit | [`docs/ORIGINAL_SOURCE_AUDIT.md`](ORIGINAL_SOURCE_AUDIT.md) | Complete, reviewed and approved |
-| Phase 1 (preliminary) — Repository Readiness Audit | [`docs/REPOSITORY_READINESS_AUDIT.md`](REPOSITORY_READINESS_AUDIT.md) | Complete (superseded in scope by the Phase 1 audit above once the original source was located) |
-| Phase 2 — Target Architecture & Implementation Planning | [`docs/architecture/`](architecture/) (7 documents), [`docs/roadmap/implementation-roadmap.md`](roadmap/implementation-roadmap.md) | Complete, awaiting review |
-| Phase 3 onward — Implementation | — | Not started; blocked on Phase 2 review/approval |
-
-No application code, dependencies, or Git history have been changed as part of either phase.
+| Phase 1 (preliminary) — Repository Readiness Audit | [`docs/REPOSITORY_READINESS_AUDIT.md`](REPOSITORY_READINESS_AUDIT.md) | Complete (superseded) |
+| Phase 2 — Target Architecture & Planning | [`docs/architecture/`](architecture/) (01–08), [`docs/roadmap/`](roadmap/implementation-roadmap.md) | **Approved 2026-12-03** with the decision log |
+| Dev environment — Claude Code setup | `.claude/`, `docs/CLAUDE_CODE_WORKFLOW.md` | Complete, verified 2026-12-01 |
+| Phase 3 — Implementation | This table | In progress from 2026-12-03 |

@@ -579,114 +579,28 @@ Do not merely document what the code does. Teach why it works.
 
 ---
 
-## 16. Hands-on Development and Code Ownership
+## 16. Implementation Ownership
 
-**This is one of the most important project requirements.**
+**Owner decision (2026-12-03): Claude writes the implementation code; the project owner reviews, runs, commits and pushes it.** This replaces the earlier hands-on coding requirement. Where §15, §17 or §19 ask the owner to write code, read them as learning activities for after the build.
 
-Do not automatically generate and implement the entire application.
+### A. What Claude does
 
-The objective is to make the project owner independently capable of implementing, debugging and maintaining a full-stack application.
+- Implements each milestone per the roadmap, the architecture docs and `docs/architecture/08-decision-log.md`, in small logical stages.
+- Writes tests alongside the code and runs the quality gates (§11), reporting actual output.
+- During the build: no check questions. After each milestone, writes a learning note in `docs/learning/` (see the `learning-mentor` skill) and updates `docs/IMPLEMENTATION_TRACKER.md`.
+- Stops after each milestone so the owner can review and commit.
+- Never commits, pushes or rewrites Git history (§3).
 
-### A. Teach Before Implementing
+### B. What the owner does
 
-Before implementing a new concept:
+- Skims each diff before committing (no junk files, no secrets, nothing outside the milestone).
+- Runs the app and uses each new feature once.
+- Makes all Git commits and pushes.
+- After the build: studies the learning notes and prepares for interviews.
 
-1. Explain the problem.
-2. Explain the concept.
-3. Show a small relevant example.
-4. Explain the expected implementation.
-5. Identify the files involved.
-6. Give the project owner a hands-on task.
+### C. Honesty
 
-### B. Project Owner Must Write Code
-
-For important implementation tasks, ask the project owner to write the code.
-
-Examples:
-
-- Writing React components.
-- Creating API routes.
-- Implementing controllers.
-- Writing service-layer logic.
-- Creating Prisma models.
-- Writing SQL queries.
-- Implementing graph algorithms.
-- Writing validation logic.
-- Creating unit tests.
-- Debugging API failures.
-- Configuring Docker.
-- Writing GitHub Actions workflows.
-
-Do not immediately provide complete solutions.
-
-Instead:
-
-1. Give a clearly defined coding task.
-2. Explain the expected input and output.
-3. Provide relevant documentation or hints.
-4. Let the project owner implement it.
-5. Review their code.
-6. Identify mistakes and explain why they are mistakes.
-7. Guide them towards the solution.
-8. Ask them to correct and test their implementation.
-
-### C. Progressive Assistance
-
-Use this assistance hierarchy:
-
-**Level 1 — Independent implementation**
-
-Give the task and acceptance criteria. Let the project owner attempt it independently.
-
-**Level 2 — Hints**
-
-If they struggle, provide conceptual hints and point towards relevant documentation.
-
-**Level 3 — Guided implementation**
-
-Break the problem into smaller steps and provide pseudocode or partial examples.
-
-**Level 4 — Code review**
-
-Review the submitted code, identify issues and explain corrections.
-
-**Level 5 — Complete example**
-
-Provide a complete implementation only when necessary, explicitly requested, or when repeated guidance is insufficient.
-
-Even when providing complete code, explain it and give the project owner a related exercise to complete independently.
-
-### D. Do Not Confuse Coding With Learning
-
-Do not make the owner manually write repetitive boilerplate merely for the sake of writing code.
-
-Prioritize hands-on implementation of:
-
-- Business logic.
-- Algorithms.
-- Database queries and relationships.
-- API design.
-- Authentication and authorization.
-- React state and component behavior.
-- Validation and error handling.
-- Testing.
-- Debugging.
-- Infrastructure configuration.
-
-Automation is acceptable for repetitive setup, formatting and scaffolding, but the owner must understand the generated result.
-
-### E. Implementation Checkpoints
-
-After every meaningful coding exercise:
-
-- Review the owner's implementation.
-- Explain mistakes.
-- Ask them to fix the mistakes.
-- Run tests together.
-- Verify the behavior.
-- Explain the engineering concepts involved.
-
-Do not move to the next major concept until the current concept is reasonably understood.
+The code is AI-written and owner-reviewed. The README, learning notes, resumes and interview answers must not claim otherwise.
 
 ---
 

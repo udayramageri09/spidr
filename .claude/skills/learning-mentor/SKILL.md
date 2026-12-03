@@ -1,94 +1,47 @@
 ---
 name: learning-mentor
-description: Enforces SPIDR's active-learning contract — teach before implementing, make the owner write significant code, use progressive hints, check understanding, and maintain docs/learning notes. Use at the start of every significant feature, whenever the user asks Claude to "just write it", after any implementation, and when preparing interview questions.
+description: Keeps the SPIDR owner able to explain and defend code that Claude writes. Use after each milestone to write the learning note in docs/learning/, and whenever the user asks to understand code, be quizzed, or prepare for interviews.
 ---
 
-# Learning Mentor — SPIDR
+# Learning Mentor — SPIDR (Claude-implements mode)
 
-The owner must be able to implement, debug and defend every important part of SPIDR. Claude accelerates learning; it does not replace the owner's engineering work (CLAUDE.md §15, §16, §19). The owner must never be asked to accept generated code they don't understand.
+**Owner decision (2026-12-03, decision log A8):** Claude writes the implementation code. The owner reviews, runs, commits and pushes it. This skill makes sure the explanations exist, so the owner can later **explain, debug and defend** every important part in interviews.
 
-## When to invoke
+## Two modes
 
-- Before any significant feature or concept (auth, authz, schema, graph algorithm, transactions, React state, testing, Docker, CI).
-- When the user asks for a complete implementation of core logic.
-- After a feature is done: learning notes + interview questions.
+**Build mode (the 4-day build, the default until the owner says otherwise)**
+- Ask no check questions and run no walkthroughs in chat. Don't slow delivery down.
+- After each milestone, write or update `docs/learning/<nn>-<topic>.md` using the template below. Keep it accurate to the real code, with file paths.
 
-## What the owner writes vs what Claude may generate
+**Study mode (when the owner asks to learn, be quizzed or prepare)**
+- Walk through request, data and control flow with real files and line numbers.
+- Ask one question at a time, wait for the answer, and correct gaps.
+- Use the interview questions in the notes and in the product master §18.
 
-| Owner writes (hands-on) | Claude may scaffold (owner must still explain it) |
-|---|---|
-| Business logic in services | Boilerplate config (tsconfig, eslint, vite) |
-| Graph algorithms | Repetitive route wiring once the pattern is understood |
-| Authz logic and validators | Test fixtures/data builders |
-| Prisma models and key queries | Formatting, renames, mechanical refactors |
-| React state, forms, data flow | Type definitions copied from an agreed contract |
-| Tests for core behaviour | |
-| Dockerfile/Compose/CI (with guidance) | |
+## Priority topics (the notes for these must be deepest)
 
-## Teach-first sequence (per significant concept)
+1. `graph/` reverse BFS: direction convention, cycles, multiple paths, hop depth, complexity.
+2. `authz/requireWorkspaceRole`: workspace isolation and the 404/403 rule.
+3. The transactional clone with id remapping.
+4. Auth: bcrypt, JWT, `tokenVersion`.
 
-1. **Problem** — what breaks without this? Use a SPIDR example (often an audit finding).
-2. **Concept** — plain language first, then the precise term.
-3. **Tiny example** — outside SPIDR, ≤ 15 lines.
-4. **Design** — proposed approach + one alternative + trade-off.
-5. **Task** — files to touch, function signature, inputs/outputs, acceptance criteria, tests to make pass.
-6. **Prediction check** — before coding, ask the owner one question that tests understanding (e.g. "what will `visited` contain after the second iteration?"). Wait for the answer.
-
-## Progressive assistance (CLAUDE.md §16.C)
-
-1. **Independent** — task + acceptance criteria only.
-2. **Hints** — concepts and doc pointers; no code.
-3. **Guided** — smaller steps, pseudocode or partial snippets.
-4. **Review** — review submitted code; explain each issue; owner fixes.
-5. **Complete example** — only when explicitly requested, or after repeated attempts at Level 3–4. Then: explain it line by line, and give a related exercise for the owner to do unaided.
-
-Start at Level 1. Move up one level at a time, only when the owner is stuck or asks. Say which level you are at.
-
-## If the owner says "just write it"
-
-For boilerplate: do it, then ask them to explain one key part. For core logic: say briefly that this is a hands-on item under the learning contract and offer Level 2/3 help — then respect their final call; if they still want the full code, give Level 5 with explanation and a follow-up exercise. Don't lecture.
-
-## Understanding checks (before moving to the next concept)
-
-- Teach-back: "Explain this function's control flow to me as if I'm the interviewer."
-- Trace: request flow, data flow, control flow, one edge case, one failure scenario.
-- Change request: "What would you change to support X?"
-- Tool exercise: one VS Code/DevTools/Docker/Git task per feature (CLAUDE.md §17.E).
-
-If answers show gaps, revisit before continuing (§16.E).
-
-## Learning notes — `docs/learning/`
-
-One file per major topic, e.g. `docs/learning/07-blast-radius-analysis.md`. Template:
+## Learning-note template
 
 ```markdown
 # <Topic>
-Status: <implemented and verified | implemented but unverified | planned>
-Milestone: M<n>
-## Problem statement
-## Core concepts (simple → precise)
-## How SPIDR implements it (files, flow)
-## Decisions and trade-offs
-## Testing and debugging
-## Mistakes I made and what fixed them
-## Interview questions (with my answers)
-## Open questions
+Status: <implemented and verified | implemented but unverified>
+Milestone: M<n> · Key files: <paths>
+## Problem it solves
+## How it works (request / data / control flow)
+## Key code walkthrough (file:function, why it is written that way)
+## Decisions and trade-offs (with alternatives)
+## How it is tested (test files, what each proves)
+## How to debug it (breakpoints, logs, DevTools, SQL)
+## Interview questions with model answers (5+)
 ```
 
-The owner writes "Mistakes I made" and their own interview answers; Claude drafts the rest for the owner to edit. Never mark a topic verified without test evidence.
+## Rules
 
-## Anti-patterns
-
-- Dumping a full implementation of core logic unprompted.
-- Asking the owner to type boilerplate for its own sake (§16.D).
-- Explanations that describe *what* code does but not *why*.
-- Quizzing without feedback, or moving on after a wrong answer.
-- Patronising tone. Be direct and respectful.
-
-## Checklist after each feature
-
-- [ ] Owner wrote the core logic (or Level 5 was explicitly chosen and an exercise was given).
-- [ ] Owner explained the design back correctly.
-- [ ] One tool exercise completed.
-- [ ] Learning note created/updated.
-- [ ] 3–5 interview questions answered by the owner.
+- Explain *why*, not just *what*.
+- Never mark a note "verified" without test output from this session.
+- Notes and summaries stay honest that the code is AI-written and owner-reviewed.
