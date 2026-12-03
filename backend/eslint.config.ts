@@ -22,10 +22,29 @@ export default tseslint.config(
     },
   },
   {
-    files: ["*.config.ts"],
+    files: ["*.config.ts", "*.config.mts"],
     extends: [...tseslint.configs.recommended],
     languageOptions: {
       globals: { ...globals.node },
+    },
+  },
+  {
+    // The two deliberate, documented exceptions to "console.error only":
+    // requestLogger.ts's request log line and server.ts's startup message.
+    files: ["src/middleware/requestLogger.ts", "src/server.ts"],
+    rules: {
+      "no-console": "off",
+    },
+  },
+  {
+    // supertest's `res.body` is typed `any` by design -- integration tests
+    // inspecting an HTTP response body are the one place this project accepts
+    // that, rather than casting on every assertion.
+    files: ["tests/integration/**/*.ts"],
+    rules: {
+      "@typescript-eslint/no-unsafe-member-access": "off",
+      "@typescript-eslint/no-unsafe-argument": "off",
+      "@typescript-eslint/no-unsafe-assignment": "off",
     },
   },
 );

@@ -8,7 +8,7 @@ This file tracks real implementation progress. Update it when a milestone is com
 |---|---|---|---|
 | M0 | Project Scaffolding & Tooling | DONE | Day 1 · lint/typecheck/build green both packages; MySQL container healthy on port 3307 (3306 taken locally) |
 | M1 | Database Foundation | DONE | Day 1 · Int PKs, tokenVersion (A2, A4); migration applied + constraint checks verified against real MySQL |
-| M2 | Authentication | NOT STARTED | Day 1 |
+| M2 | Authentication | DONE | Day 1 · register/login/delete-me; tokenVersion revocation (A4); 14 unit + 12 integration tests, all gates green |
 | M3 | Authorization Foundation | NOT STARTED | Day 2 · 404/403 rule (A1). Hard dependency for M4–M11 |
 | M4 | Workspace Management (incl. clone endpoint + auth gate) | NOT STARTED | Day 2 |
 | M5 | Domain & Service Management, Membership & Invites | NOT STARTED | Day 2 · B1–B3 |

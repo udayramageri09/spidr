@@ -28,6 +28,9 @@ jobs:
           --health-retries=10
     env:
       DATABASE_URL: mysql://root:ci_root_password@127.0.0.1:3306/spidr_ci
+      JWT_SECRET: ci-only-dummy-jwt-secret-at-least-32-characters-long
+      CLIENT_URL: http://localhost:5173
+      NODE_ENV: test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -38,7 +41,12 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
+      - run: npm run test:unit
       - run: npx prisma migrate deploy
+      # Run vitest directly here (not `npm run test:integration`) -- that script's
+      # own pretest hook loads backend/.env.test via dotenv-cli, which doesn't
+      # exist in CI; the job-level env above already provides everything needed.
+      - run: npx vitest run --config vitest.integration.config.mts
       - run: npm run build
 
   frontend:

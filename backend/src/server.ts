@@ -1,7 +1,7 @@
+import "dotenv/config";
 import app from "./app";
+import { env } from "./config/env";
 
-const port = Number(process.env.PORT) || 4000;
-
-app.listen(port, () => {
-  console.log(`SPIDR backend listening on port ${port}`);
+app.listen(env.PORT, () => {
+  console.log(`SPIDR backend listening on port ${env.PORT}`);
 });
