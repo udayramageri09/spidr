@@ -57,3 +57,19 @@ export interface WorkspaceGraphResponse {
   nodes: GraphNode[];
   edges: GraphEdge[];
 }
+
+export type ImpactSeverity = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+
+export interface ImpactReport {
+  rootService: { id: number; name: string };
+  affectedServices: Array<{ id: number; name: string; hopDepth: number }>;
+  affectedDomains: Array<{ id: number; name: string }>;
+  paths: Array<{ serviceId: number; path: number[] }>;
+  metrics: {
+    affectedServiceCount: number;
+    affectedDomainCount: number;
+    serviceImpactPercentage: number;
+    domainImpactPercentage: number;
+    severity: ImpactSeverity;
+  };
+}

@@ -11,6 +11,7 @@ import serviceRoutes from "./modules/services/routes";
 import inviteRoutes from "./modules/invites/routes";
 import { memberRoutes, workspaceScopedRoutes as membershipRoutes } from "./modules/membership/routes";
 import dependencyRoutes from "./modules/dependencies/routes";
+import impactAnalysisRoutes from "./modules/impact-analysis/routes";
 
 const app = express();
 
@@ -27,6 +28,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/workspaces", workspaceRoutes);
 app.use("/api/workspaces", inviteRoutes);
 app.use("/api/workspaces", membershipRoutes);
+app.use("/api/workspaces", impactAnalysisRoutes);
 app.use("/api/workspace-members", memberRoutes);
 app.use("/api/domains", domainRoutes);
 app.use("/api/services", serviceRoutes);

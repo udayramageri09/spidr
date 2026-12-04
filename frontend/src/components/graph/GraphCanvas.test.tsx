@@ -49,6 +49,37 @@ describe("buildFlowGraph", () => {
     }
   });
 
+  it("with no impact report, every node keeps the plain, neutral style", () => {
+    const { flowNodes } = buildFlowGraph(nodes, edges);
+    for (const node of flowNodes) {
+      expect((node.style as { background: string }).background).toBe("#ffffff");
+    }
+  });
+
+  it("colors the root red, shades affected nodes by hopDepth, and dims everything else", () => {
+    const { flowNodes } = buildFlowGraph(nodes, edges, {
+      rootServiceId: 3, // billing-service
+      affected: [{ id: 1, hopDepth: 1 }], // api-gateway, 1 hop from billing-service
+    });
+    const byId = new Map(flowNodes.map((n) => [n.id, n.style as { background: string }]));
+
+    expect(byId.get("3")?.background).toBe("#dc2626"); // root
+    expect(byId.get("1")?.background).toBe("#ea580c"); // hop 1
+    expect(byId.get("2")?.background).toBe("#f1f5f9"); // unaffected, dimmed
+  });
+
+  it("fades hop-2+ nodes to a lighter shade than hop 1", () => {
+    const { flowNodes } = buildFlowGraph(nodes, edges, {
+      rootServiceId: 3,
+      affected: [
+        { id: 1, hopDepth: 1 },
+        { id: 2, hopDepth: 2 },
+      ],
+    });
+    const byId = new Map(flowNodes.map((n) => [n.id, n.style as { background: string }]));
+    expect(byId.get(String(1))?.background).not.toBe(byId.get(String(2))?.background);
+  });
+
   it("produces one flow edge per graph edge, wired to the correct source/target, with an arrowhead", () => {
     const { flowEdges } = buildFlowGraph(nodes, edges);
     expect(flowEdges).toHaveLength(edges.length);

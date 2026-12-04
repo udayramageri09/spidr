@@ -8,12 +8,13 @@ import ReactFlow, {
   type Node,
 } from "reactflow";
 import "reactflow/dist/style.css";
-import { buildFlowGraph } from "./buildFlowGraph";
+import { buildFlowGraph, type ImpactHighlight } from "./buildFlowGraph";
 import type { GraphEdge, GraphNode } from "../../types/api";
 
 interface GraphCanvasProps {
   nodes: GraphNode[];
   edges: GraphEdge[];
+  impact?: ImpactHighlight;
 }
 
 function SearchPanel({ nodes }: { nodes: Node[] }) {
@@ -58,8 +59,8 @@ function SearchPanel({ nodes }: { nodes: Node[] }) {
   );
 }
 
-export function GraphCanvas({ nodes, edges }: GraphCanvasProps) {
-  const { flowNodes, flowEdges } = useMemo(() => buildFlowGraph(nodes, edges), [nodes, edges]);
+export function GraphCanvas({ nodes, edges, impact }: GraphCanvasProps) {
+  const { flowNodes, flowEdges } = useMemo(() => buildFlowGraph(nodes, edges, impact), [nodes, edges, impact]);
 
   return (
     <div style={{ width: "100%", height: "600px" }} data-testid="graph-canvas">

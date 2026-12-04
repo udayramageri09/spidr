@@ -48,4 +48,33 @@ export default tseslint.config(
       "@typescript-eslint/no-unsafe-call": "off",
     },
   },
+  {
+    // graph/ must have ZERO imports from Prisma, Express, or any other
+    // backend module (05-graph-algorithm-spec.md §2) -- it is a standalone,
+    // pure algorithm module, independently testable with no database or HTTP
+    // involved. This rule is a structural backstop for that requirement, not
+    // a substitute for the module staying small enough to review by eye.
+    files: ["src/graph/**/*.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              // "../*" alone only matches a single path segment up (e.g.
+              // "../foo"); minimatch's "*" does not cross "/" boundaries, so
+              // a multi-level escape like "../../config/prisma" would slip
+              // through. "../**" matches any depth of parent traversal.
+              group: ["../*", "../**"],
+              message: "graph/ must have zero imports from outside this directory -- only relative imports within graph/ itself are allowed (05-graph-algorithm-spec.md §2).",
+            },
+          ],
+          paths: [
+            { name: "express", message: "graph/ must stay framework-free (05-graph-algorithm-spec.md §2)." },
+            { name: "@prisma/client", message: "graph/ must stay database-free (05-graph-algorithm-spec.md §2)." },
+          ],
+        },
+      ],
+    },
+  },
 );
