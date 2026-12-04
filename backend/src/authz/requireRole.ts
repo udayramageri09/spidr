@@ -6,9 +6,20 @@ import type { WorkspaceRole } from "./types";
 
 type WorkspaceIdResolver = (req: Request) => unknown;
 
+// MySQL's `Int` column range (32-bit signed) -- every id in this schema is
+// this type, so a value outside this range can never be a real row. Rejecting
+// it here, before it ever reaches Prisma, matters concretely: a value that
+// passes Number.isInteger but exceeds Number.MAX_SAFE_INTEGER / the column's
+// actual range makes Prisma itself throw PrismaClientValidationError, which
+// is not an AppError and would otherwise fall through errorHandler's generic
+// 500 branch -- turning a bad-input case into an unintended information leak
+// (a stack trace logged, a 500 instead of the fail-closed 404 every other
+// invalid-id case gets).
+const MAX_INT32 = 2147483647;
+
 function toPositiveInt(value: unknown, label: string): number {
   const id = typeof value === "number" ? value : Number(value);
-  if (!Number.isInteger(id) || id <= 0) {
+  if (!Number.isInteger(id) || id <= 0 || id > MAX_INT32) {
     throw new NotFoundError(`Invalid ${label}`);
   }
   return id;
