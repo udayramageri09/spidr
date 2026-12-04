@@ -106,3 +106,87 @@ export async function resolveWorkspaceIdFromMembership(membershipId: unknown): P
   }
   return membership.workspaceId;
 }
+
+// Two more one-query lookups, the same shape as the three §8 resolvers above,
+// but resolving to a DOMAIN id instead of a workspace id -- used by
+// requireDomainLead below, which needs the domain row itself (its
+// leadUserId and workspaceId), not just which workspace it belongs to.
+
+export async function resolveDomainIdFromService(serviceId: unknown): Promise<number> {
+  const id = toPositiveInt(serviceId, "service id");
+  const service = await prisma.service.findUnique({ where: { id }, select: { domainId: true } });
+  if (!service) {
+    throw new NotFoundError("Service not found");
+  }
+  return service.domainId;
+}
+
+export async function resolveDomainIdFromMembership(membershipId: unknown): Promise<number> {
+  const id = toPositiveInt(membershipId, "membership id");
+  const membership = await prisma.workspaceMember.findUnique({ where: { id }, select: { domainId: true } });
+  if (!membership) {
+    throw new NotFoundError("Workspace membership not found");
+  }
+  return membership.domainId;
+}
+
+// requireResourceOwnership-style helper (docs/architecture/02-system-architecture.md
+// §4), built on top of getWorkspaceRoles plus a domain-specific lookup -- the
+// finer-grained check M3 deliberately deferred: "lead of ANY domain in this
+// workspace" (requireWorkspaceRole's LEAD) is not the same claim as "lead of
+// THIS SPECIFIC domain," and every domain-, service-, and member-scoped write
+// needs the latter. A LEAD of domain A must never be able to write to domain
+// B just because they both live in the same workspace.
+//
+// `alsoAllowWorkspaceRoles` exists for the one case that needs it (DELETE
+// /domains/:id: the workspace OWNER may delete any domain, not only ones they
+// lead, per decision B4) -- kept as an explicit opt-in parameter rather than a
+// default, so every other call site is lead-of-this-domain-only unless it says
+// otherwise.
+export function requireDomainLead(resolveDomainId: WorkspaceIdResolver, alsoAllowWorkspaceRoles: WorkspaceRole[] = []) {
+  return async function requireDomainLeadMiddleware(req: Request, _res: Response, next: NextFunction): Promise<void> {
+    try {
+      const userId = req.auth?.userId;
+      if (userId === undefined) {
+        next(new UnauthorizedError());
+        return;
+      }
+
+      const rawDomainId = await resolveDomainId(req);
+      const domainId = toPositiveInt(rawDomainId, "domain id");
+
+      const domain = await prisma.domain.findUnique({
+        where: { id: domainId },
+        select: { workspaceId: true, leadUserId: true },
+      });
+      if (!domain) {
+        next(new NotFoundError());
+        return;
+      }
+
+      if (domain.leadUserId === userId) {
+        next();
+        return;
+      }
+
+      // Not this domain's lead -- fall back to workspace-level roles, both to
+      // decide 404-vs-403 correctly (a total stranger gets 404, the same as
+      // requireWorkspaceRole; a confirmed member of the workspace who just
+      // isn't this domain's lead gets 403) and to honor alsoAllowWorkspaceRoles.
+      const roles = await getWorkspaceRoles(userId, domain.workspaceId);
+      if (roles.length === 0) {
+        next(new NotFoundError());
+        return;
+      }
+
+      if (alsoAllowWorkspaceRoles.length > 0 && rolesSatisfy(roles, alsoAllowWorkspaceRoles)) {
+        next();
+        return;
+      }
+
+      next(new ForbiddenError());
+    } catch (err) {
+      next(err);
+    }
+  };
+}

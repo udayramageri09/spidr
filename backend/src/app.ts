@@ -6,6 +6,10 @@ import { errorHandler } from "./middleware/errorHandler";
 import { requestLogger } from "./middleware/requestLogger";
 import authRoutes from "./modules/auth/routes";
 import workspaceRoutes from "./modules/workspaces/routes";
+import domainRoutes from "./modules/domains/routes";
+import serviceRoutes from "./modules/services/routes";
+import inviteRoutes from "./modules/invites/routes";
+import { memberRoutes, workspaceScopedRoutes as membershipRoutes } from "./modules/membership/routes";
 
 const app = express();
 
@@ -20,6 +24,11 @@ app.get("/health", (_req, res) => {
 
 app.use("/api/auth", authRoutes);
 app.use("/api/workspaces", workspaceRoutes);
+app.use("/api/workspaces", inviteRoutes);
+app.use("/api/workspaces", membershipRoutes);
+app.use("/api/workspace-members", memberRoutes);
+app.use("/api/domains", domainRoutes);
+app.use("/api/services", serviceRoutes);
 
 app.use((_req, res) => {
   res.status(404).json({ error: { code: "NOT_FOUND", message: "Route not found" } });

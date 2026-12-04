@@ -1,13 +1,9 @@
-import { Prisma } from "@prisma/client";
 import prisma from "../../config/prisma";
-import { generateInviteCode, inviteExpiresAt } from "../../utils/inviteCode";
 import { ConflictError, NotFoundError } from "../../errors/AppError";
 import { getWorkspaceRoles } from "../../authz/getWorkspaceRoles";
+import { createInvite } from "../invites/service";
+import { isForeignKeyConstraintViolation, isUniqueConstraintViolation } from "../../utils/prismaErrors";
 import type { CreateWorkspaceInput, RenameWorkspaceInput } from "./validators";
-
-function isUniqueConstraintViolation(err: unknown): boolean {
-  return err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002";
-}
 
 interface PublicWorkspace {
   id: number;
@@ -48,14 +44,10 @@ export async function createWorkspace(ownerId: number, input: CreateWorkspaceInp
       // TEAM: a lead invite code is generated in the same transaction as the
       // workspace itself -- there is no window where a TEAM workspace exists
       // with no way for anyone else to ever join it as a lead.
-      const invite = await tx.workspaceInvite.create({
-        data: {
-          workspaceId: workspace.id,
-          domainId: null,
-          role: "LEAD",
-          code: generateInviteCode(),
-          expiresAt: inviteExpiresAt(),
-        },
+      const invite = await createInvite(tx, {
+        workspaceId: workspace.id,
+        domainId: null,
+        role: "LEAD",
       });
 
       return { id: workspace.id, name: workspace.name, type: workspace.type, leadInviteCode: invite.code };
@@ -177,7 +169,16 @@ export async function deleteWorkspace(workspaceId: number): Promise<{ message: s
     // No domains means no services, memberships, or dependencies either (all
     // are FK-scoped to a domain or require one transitively) -- WorkspaceInvite
     // rows cascade automatically on workspace delete.
-    await prisma.workspace.delete({ where: { id: workspaceId } });
+    try {
+      await prisma.workspace.delete({ where: { id: workspaceId } });
+    } catch (err) {
+      // Defense in depth: a domain created between the count check above and
+      // this delete would otherwise surface as an unmapped P2003 -> 500.
+      if (isForeignKeyConstraintViolation(err)) {
+        throw new ConflictError("Delete or reassign this workspace's domains before deleting it");
+      }
+      throw err;
+    }
     return { message: "Workspace deleted" };
   }
 
@@ -197,6 +198,16 @@ export async function cloneWorkspace(sourceWorkspaceId: number, callerId: number
   const source = await prisma.workspace.findUnique({ where: { id: sourceWorkspaceId } });
   if (!source) {
     throw new NotFoundError();
+  }
+
+  // Cloning exists to copy a shared TEAM workspace into your own PERSONAL
+  // sandbox (CLAUDE.md §6) -- a PERSONAL source is already a single person's
+  // workspace, so "cloning" it would just duplicate it under a new name, not
+  // serve any real product purpose. Well-formed request, caller has access,
+  // but the operation doesn't make sense for this resource's current type --
+  // the same class of business-rule rejection as TEAM-delete-while-domains-exist.
+  if (source.type !== "TEAM") {
+    throw new ConflictError("Only TEAM workspaces can be cloned");
   }
 
   const cloneName = `${source.name} - Personal`;

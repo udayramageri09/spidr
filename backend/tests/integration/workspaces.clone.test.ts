@@ -100,6 +100,34 @@ describe("POST /api/workspaces/:id/clone", () => {
     expect(res.status).toBe(201);
     const clone = await prisma.workspace.findUnique({ where: { id: res.body.data.id } });
     expect(clone?.ownerId).toBe(lead.id); // the clone belongs to whoever cloned it, not the source's owner
+
+    // The cloning user becomes lead of every cloned domain, regardless of
+    // whether they were the source's owner, a lead, or just a developer --
+    // they need full authority over their own sandbox.
+    const clonedDomains = await prisma.domain.findMany({ where: { workspaceId: clone?.id } });
+    expect(clonedDomains.length).toBeGreaterThan(0);
+    for (const clonedDomain of clonedDomains) {
+      expect(clonedDomain.leadUserId).toBe(lead.id);
+    }
+  });
+
+  it("rejects cloning a PERSONAL workspace (409) -- cloning exists to copy a TEAM workspace into your own sandbox", async () => {
+    const owner = await createFixtureUser("clone-personal-rejected@example.com");
+    const personalWorkspace = await prisma.workspace.create({
+      data: { name: "My Own Space", type: "PERSONAL", ownerId: owner.id },
+    });
+
+    const res = await request(app)
+      .post(`/api/workspaces/${personalWorkspace.id}/clone`)
+      .set("Authorization", `Bearer ${owner.token}`);
+
+    expect(res.status).toBe(409);
+    expect(res.body.error.code).toBe("CONFLICT");
+    // No stray "<name> - Personal" clone should have been created either.
+    const strayClones = await prisma.workspace.count({
+      where: { ownerId: owner.id, name: "My Own Space - Personal" },
+    });
+    expect(strayClones).toBe(0);
   });
 
   it("re-cloning replaces the caller's existing clone of the same name (B10)", async () => {
