@@ -10,6 +10,7 @@ import domainRoutes from "./modules/domains/routes";
 import serviceRoutes from "./modules/services/routes";
 import inviteRoutes from "./modules/invites/routes";
 import { memberRoutes, workspaceScopedRoutes as membershipRoutes } from "./modules/membership/routes";
+import dependencyRoutes from "./modules/dependencies/routes";
 
 const app = express();
 
@@ -29,6 +30,7 @@ app.use("/api/workspaces", membershipRoutes);
 app.use("/api/workspace-members", memberRoutes);
 app.use("/api/domains", domainRoutes);
 app.use("/api/services", serviceRoutes);
+app.use("/api/dependencies", dependencyRoutes);
 
 app.use((_req, res) => {
   res.status(404).json({ error: { code: "NOT_FOUND", message: "Route not found" } });

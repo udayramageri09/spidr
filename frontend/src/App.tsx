@@ -1,9 +1,35 @@
+import { Navigate, Route, Routes } from "react-router-dom";
+import { LoginPage } from "./pages/LoginPage";
+import { RegisterPage } from "./pages/RegisterPage";
+import { DashboardPage } from "./pages/DashboardPage";
+import { WorkspacePage } from "./pages/WorkspacePage";
+import { ProtectedRoute } from "./components/common/ProtectedRoute";
+
+// Router only -- page components hold their own state and data fetching.
 function App() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-white">
-      <h1 className="text-3xl font-semibold text-slate-900">SPIDR</h1>
-    </main>
-  )
+    <Routes>
+      <Route path="/" element={<Navigate to="/dashboard" replace />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+      <Route
+        path="/dashboard"
+        element={
+          <ProtectedRoute>
+            <DashboardPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/workspaces/:id"
+        element={
+          <ProtectedRoute>
+            <WorkspacePage />
+          </ProtectedRoute>
+        }
+      />
+    </Routes>
+  );
 }
 
-export default App
+export default App;
