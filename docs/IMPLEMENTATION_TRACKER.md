@@ -9,7 +9,7 @@ This file tracks real implementation progress. Update it when a milestone is com
 | M0 | Project Scaffolding & Tooling | DONE | Day 1 · lint/typecheck/build green both packages; MySQL container healthy on port 3307 (3306 taken locally) |
 | M1 | Database Foundation | DONE | Day 1 · Int PKs, tokenVersion (A2, A4); migration applied + constraint checks verified against real MySQL |
 | M2 | Authentication | DONE WITH KNOWN ISSUES | Day 1 · register/login/delete-me; tokenVersion revocation (A4); 14 unit + 12 integration tests, all gates green. Known issue: `npm audit` reports 4 high-severity findings in `deepmerge-ts`/`effect`, transitive dev-only dependencies of `@prisma/config` (Prisma's CLI tooling) — not reachable from the running app. Fix requires `prisma@7` (breaking change), not undertaken mid-milestone; owner to decide when to schedule it. |
-| M3 | Authorization Foundation | NOT STARTED | Day 2 · 404/403 rule (A1). Hard dependency for M4–M11 |
+| M3 | Authorization Foundation | DONE | Day 2 · getWorkspaceRoles + requireWorkspaceRole + 3 resolvers (04 §8); 404/403 rule (A1); 5 unit + 20 integration tests (19/19, 32/32 incl. M2's), all gates green. Hard dependency for M4–M11 |
 | M4 | Workspace Management (incl. clone endpoint + auth gate) | NOT STARTED | Day 2 |
 | M5 | Domain & Service Management, Membership & Invites | NOT STARTED | Day 2 · B1–B3 |
 | M6 | Dependency Management & Graph Visualization | NOT STARTED | Day 3 |
