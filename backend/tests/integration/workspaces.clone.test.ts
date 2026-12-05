@@ -2,6 +2,8 @@ import request from "supertest";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import app from "../../src/app";
 import prisma from "../../src/config/prisma";
+import { computeBlastRadius } from "../../src/graph";
+import type { DependencyEdge } from "../../src/graph";
 import { createFixtureUser } from "../helpers/userFixture";
 import { resetDb } from "../helpers/resetDb";
 
@@ -161,5 +163,122 @@ describe("POST /api/workspaces/:id/clone", () => {
       .post("/api/workspaces/999999999/clone")
       .set("Authorization", `Bearer ${user.token}`);
     expect(res.status).toBe(404);
+  });
+
+  // M8: the clone transaction was traced and judged correct by reading
+  // (01-source-reuse-assessment.md §4), but never actually tested end to end
+  // against a non-trivial graph. This builds 05-algorithm-spec.md Example 4
+  // (the diamond: A->B, A->C, B->D, C->D) split across two domains, clones
+  // it, and proves two separate things: the clone is structurally isomorphic
+  // to the source under brand-new ids, and computeBlastRadius gives the same
+  // *relative* result on both -- i.e. the id-remap didn't silently point an
+  // edge at the wrong node.
+  async function buildDiamondWorkspace(ownerId: number) {
+    const workspace = await prisma.workspace.create({
+      data: { name: "Diamond Team", type: "TEAM", ownerId },
+    });
+    const domain1 = await prisma.domain.create({
+      data: { workspaceId: workspace.id, name: "Platform", leadUserId: ownerId },
+    });
+    const domain2 = await prisma.domain.create({
+      data: { workspaceId: workspace.id, name: "Billing", leadUserId: ownerId },
+    });
+    const a = await prisma.service.create({ data: { workspaceId: workspace.id, domainId: domain1.id, name: "A" } });
+    const b = await prisma.service.create({ data: { workspaceId: workspace.id, domainId: domain1.id, name: "B" } });
+    const c = await prisma.service.create({ data: { workspaceId: workspace.id, domainId: domain2.id, name: "C" } });
+    const d = await prisma.service.create({ data: { workspaceId: workspace.id, domainId: domain2.id, name: "D" } });
+    await prisma.dependency.createMany({
+      data: [
+        { workspaceId: workspace.id, sourceId: a.id, targetId: b.id },
+        { workspaceId: workspace.id, sourceId: a.id, targetId: c.id },
+        { workspaceId: workspace.id, sourceId: b.id, targetId: d.id },
+        { workspaceId: workspace.id, sourceId: c.id, targetId: d.id },
+      ],
+    });
+    return { workspace, domains: [domain1, domain2], services: { a, b, c, d } };
+  }
+
+  // Maps a BlastRadiusResult's numeric ids back to names and sorts
+  // deterministically, so two results built from entirely different id
+  // spaces (source vs. clone) can be compared for equality by what they
+  // actually mean, not by coincidental id values.
+  function toNamedResult(result: { affected: Array<{ serviceId: number; hopDepth: number }>; paths: Array<{ serviceId: number; path: number[] }> }, idToName: Map<number, string>) {
+    const name = (id: number) => idToName.get(id) ?? `UNKNOWN(${id})`;
+    return {
+      affected: result.affected.map((a) => ({ name: name(a.serviceId), hopDepth: a.hopDepth })).sort((x, y) => x.name.localeCompare(y.name)),
+      paths: result.paths
+        .map((p) => ({ name: name(p.serviceId), path: p.path.map(name) }))
+        .sort((x, y) => x.name.localeCompare(y.name)),
+    };
+  }
+
+  it("clones a non-trivial multi-domain graph isomorphically, with the clone's blast radius matching the source's relatively", async () => {
+    const owner = await createFixtureUser("clone-diamond-owner@example.com");
+    const { workspace, services } = await buildDiamondWorkspace(owner.id);
+
+    const res = await request(app)
+      .post(`/api/workspaces/${workspace.id}/clone`)
+      .set("Authorization", `Bearer ${owner.token}`);
+    expect(res.status).toBe(201);
+    const cloneId: number = res.body.data.id;
+
+    const [clonedDomains, clonedServices, clonedDependencies] = await Promise.all([
+      prisma.domain.findMany({ where: { workspaceId: cloneId } }),
+      prisma.service.findMany({ where: { workspaceId: cloneId } }),
+      prisma.dependency.findMany({ where: { workspaceId: cloneId } }),
+    ]);
+
+    // Isomorphism, part 1: same shape (2 domains, 4 services, 4 edges), and
+    // every id is genuinely new -- never reusing a source row's id.
+    expect(clonedDomains).toHaveLength(2);
+    expect(clonedServices).toHaveLength(4);
+    expect(clonedDependencies).toHaveLength(4);
+    const sourceServiceIds = new Set(Object.values(services).map((s) => s.id));
+    for (const clonedService of clonedServices) {
+      expect(sourceServiceIds.has(clonedService.id)).toBe(false);
+    }
+
+    // Isomorphism, part 2: structurally identical under a name-based
+    // mapping -- every source edge (by service name) has exactly one
+    // corresponding cloned edge, no more, no fewer.
+    const clonedIdToName = new Map(clonedServices.map((s) => [s.id, s.name]));
+    const clonedNamedEdges = clonedDependencies
+      .map((d) => `${clonedIdToName.get(d.sourceId)}->${clonedIdToName.get(d.targetId)}`)
+      .sort();
+    expect(clonedNamedEdges).toEqual(["A->B", "A->C", "B->D", "C->D"]);
+
+    // The actual proof this is about: computeBlastRadius on the clone, run
+    // against the clone's own (entirely new) ids, must describe the same
+    // relationships as the source's -- same affected services by name, same
+    // hop depths, same named paths -- even though not a single numeric id
+    // matches between the two runs.
+    const sourceIdToName = new Map(Object.entries(services).map(([key, s]) => [s.id, key.toUpperCase()]));
+    const sourceEdges: DependencyEdge[] = [
+      { source: services.a.id, target: services.b.id },
+      { source: services.a.id, target: services.c.id },
+      { source: services.b.id, target: services.d.id },
+      { source: services.c.id, target: services.d.id },
+    ];
+    const sourceResult = computeBlastRadius(sourceEdges, services.d.id);
+
+    const clonedD = clonedServices.find((s) => s.name === "D")!;
+    const cloneEdges: DependencyEdge[] = clonedDependencies.map((d) => ({ source: d.sourceId, target: d.targetId }));
+    const cloneResult = computeBlastRadius(cloneEdges, clonedD.id);
+
+    expect(toNamedResult(cloneResult, clonedIdToName)).toEqual(toNamedResult(sourceResult, sourceIdToName));
+    // Pinned to the known-correct Example 4 shape, not just "equal to
+    // itself" -- B and C at hop 1, A at hop 2 via B (not via C).
+    expect(toNamedResult(cloneResult, clonedIdToName)).toEqual({
+      affected: [
+        { name: "A", hopDepth: 2 },
+        { name: "B", hopDepth: 1 },
+        { name: "C", hopDepth: 1 },
+      ],
+      paths: [
+        { name: "A", path: ["D", "B", "A"] },
+        { name: "B", path: ["D", "B"] },
+        { name: "C", path: ["D", "C"] },
+      ],
+    });
   });
 });

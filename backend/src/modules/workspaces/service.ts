@@ -229,9 +229,15 @@ export async function cloneWorkspace(sourceWorkspaceId: number, callerId: number
       data: { name: cloneName, type: "PERSONAL", ownerId: callerId },
     });
 
-    // Sequential create, not createMany -- createMany doesn't return generated
-    // ids on MySQL, and the id-remap below needs them immediately
-    // (01-source-reuse-assessment.md §4). Revisit at scale in M8.
+    // Domains and services stay sequential create, not createMany: each new
+    // row's id is needed immediately to build the next step's id-remap, and
+    // createMany doesn't return generated ids on MySQL (01-source-reuse-
+    // assessment.md §4). Measured at ~200 services (M8, docs/learning/09-
+    // workspace-cloning.md): sequential create is ~1.4s total -- real, but
+    // acceptable for an infrequent, synchronous admin action at this
+    // project's realistic scale, and the alternative (createMany + a
+    // follow-up findMany matched back by each row's unique name) trades that
+    // ~1.3s saving for a riskier, more complex remap. Not worth it here.
     const sourceDomains = await tx.domain.findMany({ where: { workspaceId: sourceWorkspaceId } });
     const domainIdMap = new Map<number, number>();
     for (const domain of sourceDomains) {
@@ -256,16 +262,23 @@ export async function cloneWorkspace(sourceWorkspaceId: number, callerId: number
       serviceIdMap.set(service.id, newService.id);
     }
 
+    // Dependencies DO use createMany: unlike domains/services, nothing
+    // downstream in this transaction needs a cloned dependency's own id, so
+    // there's no id-remap step that needs generated ids back -- both of
+    // createMany's ids are already known (serviceIdMap) before the insert.
+    // Measured at ~400 dependencies (M8): sequential create took ~2.9s,
+    // createMany ~0.1s -- a clear win with no added complexity, so it's not
+    // a case of optimizing without evidence.
     const sourceDependencies = await tx.dependency.findMany({ where: { workspaceId: sourceWorkspaceId } });
-    for (const dependency of sourceDependencies) {
-      const newSourceId = serviceIdMap.get(dependency.sourceId);
-      const newTargetId = serviceIdMap.get(dependency.targetId);
-      if (newSourceId === undefined || newTargetId === undefined) {
-        continue;
-      }
-      await tx.dependency.create({
-        data: { workspaceId: clone.id, sourceId: newSourceId, targetId: newTargetId },
-      });
+    const clonedEdges = sourceDependencies
+      .map((dependency) => ({
+        sourceId: serviceIdMap.get(dependency.sourceId),
+        targetId: serviceIdMap.get(dependency.targetId),
+      }))
+      .filter((edge): edge is { sourceId: number; targetId: number } => edge.sourceId !== undefined && edge.targetId !== undefined)
+      .map((edge) => ({ workspaceId: clone.id, sourceId: edge.sourceId, targetId: edge.targetId }));
+    if (clonedEdges.length > 0) {
+      await tx.dependency.createMany({ data: clonedEdges });
     }
 
     return { id: clone.id };
