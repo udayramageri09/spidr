@@ -10,6 +10,7 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
+    "pretest:e2e": "npm --prefix ../backend run pretest:integration",
     "test:e2e": "playwright test"
   },
   "dependencies": {

@@ -10,6 +10,11 @@ permissions:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    # Safety net, not an expected duration: these gates normally finish in a
+    # couple of minutes. Without this, a hang (the exact failure mode the e2e
+    # job hit and this file's history records fixing) burns the job's default
+    # 360-minute runner allowance instead of failing loudly and quickly.
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: backend
@@ -53,6 +58,7 @@ jobs:
 
   frontend:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: frontend
@@ -75,6 +81,12 @@ jobs:
   e2e:
     needs: [backend, frontend]
     runs-on: ubuntu-latest
+    # This is the job that actually hung (see the step comments below): the
+    # test itself passed, but a detached, orphaned server process kept the
+    # job's stdout/stderr pipes open indefinitely afterward. The fix removes
+    # the cause; this timeout is the backstop in case any future change
+    # reintroduces something that hangs the same way.
+    timeout-minutes: 15
     services:
       mysql:
         image: mysql:8.4
@@ -108,13 +120,15 @@ jobs:
       - name: Install Playwright's Chromium browser
         working-directory: frontend
         run: npx playwright install --with-deps chromium
-      # playwright.config.ts's backend webServer runs `npm run start:e2e`, which
-      # (same as the backend job's own pretest:integration hook) loads
-      # backend/.env.test via dotenv-cli. That file is gitignored and never
+      # Two things read backend/.env.test: frontend's `pretest:e2e` hook (runs
+      # the same `pretest:integration` migration the backend job's own gates
+      # use, before Playwright starts anything), and playwright.config.ts
+      # itself (loads DATABASE_URL/JWT_SECRET from it into the process that
+      # launches the backend webServer). That file is gitignored and never
       # committed (CLAUDE.md §12), so this step writes a CI-only, throwaway
       # copy with the same dummy values the backend job above uses directly as
       # job-level env -- never a real secret, never committed.
-      - name: Write backend/.env.test for the E2E webServer
+      - name: Write backend/.env.test for migrations and the E2E webServer
         working-directory: backend
         run: |
           cat > .env.test <<EOF

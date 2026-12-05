@@ -1,7 +1,9 @@
 # End-to-End Testing with Playwright and the Test Pyramid
 
 Status: implemented and verified
-Milestone: M10 · Key files: `frontend/e2e/team-lifecycle.spec.ts`, `frontend/playwright.config.ts`, `frontend/tsconfig.e2e.json`, `backend/package.json` (`start:e2e`), `docs/testing/e2e-local-run.md`
+Milestone: M10 · Key files: `frontend/e2e/team-lifecycle.spec.ts`, `frontend/playwright.config.ts`, `frontend/tsconfig.e2e.json`, `docs/testing/e2e-local-run.md`
+
+> **Updated in M11**: the webServer startup mechanism described below (`backend`'s `start:e2e` script) was replaced after it turned out to hang CI — passing the test but then never letting the job finish. The server-startup paragraph and the "webServer fails to start" debugging note here are corrected to the new mechanism; the real bug, why it was invisible locally, and the fix are the subject of `docs/learning/12-devops-and-deployment.md`'s own "A second bug" section. Everything else below (the test's own design, the test-pyramid reasoning, the interview questions) is unaffected.
 
 ## Problem it solves
 
@@ -11,7 +13,7 @@ Every layer below this one — backend unit tests on `graph/`, backend integrati
 
 `npm run test:e2e` (in `frontend/`) runs `playwright test`, which reads `playwright.config.ts` and, before running anything, starts two **real** servers via its `webServer` array:
 
-1. **Backend**, on port `4100` (not the normal dev port `4000`), via `backend`'s new `start:e2e` script: `npm run pretest:integration && dotenv run -f .env.test -- tsx src/server.ts`. This runs `prisma migrate deploy` against `spidr_test` first — the exact same database, and the exact same migration step, the integration suite already uses — then starts the real Express app (real middleware, real Prisma client, real bcrypt/JWT) against it. No mocks anywhere in this chain.
+1. **Backend**, on port `4100` (not the normal dev port `4000`). A `pretest:e2e` npm hook runs `prisma migrate deploy` against `spidr_test` first, as its own separate step — the exact same migration step the integration suite already uses — before Playwright starts anything; Playwright's own webServer then starts the real Express app directly (real middleware, real Prisma client, real bcrypt/JWT). No mocks anywhere in this chain.
 2. **Frontend**, on port `5180` (not `5173`), via `vite --port 5180 --strictPort --bypass-lock`, with `VITE_API_URL` pointed at the port-`4100` backend.
 
 Once both report ready (Playwright polls each `url` until it responds), the one spec file runs against `http://localhost:5180` in a real Chromium instance. The test itself opens **two separate browser contexts** — not two tabs, two fully isolated contexts, each with its own `localStorage` — so "User A" and "User B" never share a JWT, exactly like two different people on two different computers.
@@ -40,7 +42,7 @@ The suite *is* the test — but what it actually exercises end-to-end, concretel
 ## How to debug it
 
 - **A locator resolves to more than one element ("strict mode violation")**: this is Playwright refusing to guess which of several matches you meant — exactly what happened with `getByRole("button", { name: "Create" })` matching both a modal's submit button and the page's own trigger button behind it, and separately with `getByText("Payment")` matching the service list, the graph canvas, and the impact selector simultaneously. The fix is always to scope the locator tighter (to the open `dialog()`, or to a named `region`), never to reach for `.first()` as a shortcut — `.first()` would silently pass even if the *wrong* element were first.
-- **A webServer fails to start**: run the two commands from `playwright.config.ts` by hand, in their own terminals, from the directories it specifies (`backend/`: `npm run start:e2e`; `frontend/`: `npm run dev -- --port 5180 --strictPort --bypass-lock`) — Playwright's own error output quotes the real underlying error (a migration failure, a port conflict, a missing `.env.test`), which is easier to read outside Playwright's own log prefixing.
+- **A webServer fails to start**: run the two commands from `playwright.config.ts` by hand, in their own terminals, from the directories it specifies (`backend/`: `node node_modules/tsx/dist/cli.mjs src/server.ts`; `frontend/`: `node node_modules/vite/bin/vite.js --port 5180 --strictPort --bypass-lock`) — Playwright's own error output quotes the real underlying error (a port conflict, a missing env var), which is easier to read outside Playwright's own log prefixing.
 - **A failed assertion, after the fact**: Playwright writes a trace automatically on failure to `frontend/test-results/.../trace.zip`; `npx playwright show-trace <path>` opens an interactive timeline with a DOM snapshot at every action, which is strictly more informative than re-reading the console output.
 - **Reproducing a run interactively**: `npx playwright test --headed --debug` from `frontend/` opens a real, visible browser window and pauses before each action, letting you step through exactly what the suite does.
 
