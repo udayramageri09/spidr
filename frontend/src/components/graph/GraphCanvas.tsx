@@ -17,6 +17,15 @@ interface GraphCanvasProps {
   impact?: ImpactHighlight;
 }
 
+// No custom node/edge types are used (buildFlowGraph never sets a `type`),
+// but React Flow still warns ("#002 - It looks like you've created a new
+// nodeTypes or edgeTypes object") if nodeTypes/edgeTypes aren't passed at
+// all, since it then merges its built-ins into a fresh object every render.
+// Defined once, at module scope, these stay referentially stable across
+// renders, which is what the warning is actually checking for.
+const nodeTypes = {};
+const edgeTypes = {};
+
 function SearchPanel({ nodes }: { nodes: Node[] }) {
   const { setCenter } = useReactFlow();
   const [query, setQuery] = useState("");
@@ -65,7 +74,7 @@ export function GraphCanvas({ nodes, edges, impact }: GraphCanvasProps) {
   return (
     <div style={{ width: "100%", height: "600px" }} data-testid="graph-canvas">
       <ReactFlowProvider>
-        <ReactFlow nodes={flowNodes} edges={flowEdges} fitView>
+        <ReactFlow nodes={flowNodes} edges={flowEdges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} fitView>
           <Background />
           <Controls />
           <SearchPanel nodes={flowNodes} />

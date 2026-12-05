@@ -2,17 +2,23 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { WorkspacePage } from "./WorkspacePage";
-import type { ImpactReport, WorkspaceGraphResponse } from "../types/api";
+import type { DomainsListResponse, ImpactReport, WorkspaceGraphResponse } from "../types/api";
 
-const { getWorkspaceGraphMock, generateImpactReportMock } = vi.hoisted(() => ({
+const { getWorkspaceGraphMock, generateImpactReportMock, listDomainsMock } = vi.hoisted(() => ({
   getWorkspaceGraphMock: vi.fn(),
   generateImpactReportMock: vi.fn(),
+  listDomainsMock: vi.fn(),
 }));
 
 vi.mock("../api/workspaces", () => ({
   getWorkspaceGraph: getWorkspaceGraphMock,
   generateImpactReport: generateImpactReportMock,
+  cloneWorkspace: vi.fn(),
+  renameWorkspace: vi.fn(),
+  deleteWorkspace: vi.fn(),
 }));
+
+vi.mock("../api/domains", () => ({ listDomains: listDomainsMock }));
 
 const graph: WorkspaceGraphResponse = {
   id: 1,
@@ -28,6 +34,11 @@ const graph: WorkspaceGraphResponse = {
     { id: 1, sourceId: 1, targetId: 3 },
     { id: 2, sourceId: 2, targetId: 3 },
   ],
+};
+
+const domains: DomainsListResponse = {
+  mine: [{ id: 1, name: "Platform", leadUserId: 10 }],
+  others: [{ id: 2, name: "Billing", leadUserId: 20 }],
 };
 
 const report: ImpactReport = {
@@ -61,26 +72,29 @@ function renderWorkspacePage() {
 }
 
 describe("WorkspacePage -- impact analysis flow", () => {
-  it("lets the user select a service, generates a report, and shows the severity and affected count", async () => {
+  it("lets the user select a service, generates a report, and shows the severity, metrics, and a dependency path", async () => {
     getWorkspaceGraphMock.mockResolvedValue(graph);
+    listDomainsMock.mockResolvedValue(domains);
     generateImpactReportMock.mockResolvedValue(report);
 
     renderWorkspacePage();
 
     await screen.findByText("Test Workspace");
 
-    fireEvent.change(screen.getByLabelText("Analyze blast radius if this service fails"), {
+    fireEvent.change(screen.getByLabelText("If this service fails..."), {
       target: { value: "3" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Generate impact report" }));
+    fireEvent.click(screen.getByRole("button", { name: "Generate report" }));
 
     await waitFor(() => expect(generateImpactReportMock).toHaveBeenCalledWith(1, 3));
     expect(await screen.findByText("CRITICAL")).toBeInTheDocument();
-    expect(screen.getByText(/2 service\(s\) affected/)).toBeInTheDocument();
+    expect(screen.getByText(/2 \(100.0%\)/)).toBeInTheDocument();
+    expect(screen.getByText("billing-service → api-gateway")).toBeInTheDocument();
   });
 
   it("shows an error message if the report request fails", async () => {
     getWorkspaceGraphMock.mockResolvedValue(graph);
+    listDomainsMock.mockResolvedValue(domains);
     generateImpactReportMock.mockRejectedValue({
       isAxiosError: true,
       response: { data: { error: { code: "FORBIDDEN", message: "Forbidden" } } },
@@ -89,7 +103,7 @@ describe("WorkspacePage -- impact analysis flow", () => {
     renderWorkspacePage();
 
     await screen.findByText("Test Workspace");
-    fireEvent.click(screen.getByRole("button", { name: "Generate impact report" }));
+    fireEvent.click(screen.getByRole("button", { name: "Generate report" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Forbidden");
   });

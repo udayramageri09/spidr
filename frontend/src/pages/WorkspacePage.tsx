@@ -1,190 +1,219 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { Link, useParams } from "react-router-dom";
-import { generateImpactReport, getWorkspaceGraph } from "../api/workspaces";
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { Plus } from "lucide-react";
+import {
+  cloneWorkspace,
+  deleteWorkspace,
+  generateImpactReport,
+  getWorkspaceGraph,
+  renameWorkspace,
+} from "../api/workspaces";
+import { listDomains } from "../api/domains";
 import { getApiErrorMessage } from "../lib/apiError";
 import { GraphCanvas } from "../components/graph/GraphCanvas";
-import type { ImpactReport, WorkspaceGraphResponse } from "../types/api";
+import { ImpactPanel, type ReportState } from "../components/graph/ImpactPanel";
+import { WorkspaceActionBar } from "../components/workspace/WorkspaceActionBar";
+import { InvitesModal } from "../components/workspace/InvitesModal";
+import { DomainsPanel } from "../components/domain/DomainsPanel";
+import { DependenciesPanel } from "../components/dependency/DependenciesPanel";
+import { CreateDependencyModal } from "../components/dependency/CreateDependencyModal";
+import { RenameModal } from "../components/common/RenameModal";
+import { ConfirmDialog } from "../components/common/ConfirmDialog";
+import { Button } from "../components/common/Button";
+import type { DomainsListResponse, WorkspaceGraphResponse } from "../types/api";
 
 type LoadState =
   | { status: "loading" }
   | { status: "error"; message: string }
-  | { status: "loaded"; graph: WorkspaceGraphResponse };
+  | { status: "loaded"; graph: WorkspaceGraphResponse; domains: DomainsListResponse };
 
-type ReportState =
-  | { status: "idle" }
-  | { status: "loading" }
-  | { status: "error"; message: string }
-  | { status: "loaded"; report: ImpactReport };
-
-const SEVERITY_BADGE_CLASS: Record<ImpactReport["metrics"]["severity"], string> = {
-  LOW: "bg-slate-100 text-slate-700",
-  MEDIUM: "bg-amber-100 text-amber-800",
-  HIGH: "bg-orange-100 text-orange-800",
-  CRITICAL: "bg-red-100 text-red-700",
-};
-
-function ImpactAnalysisPanel({
-  workspaceId,
-  nodes,
-  reportState,
-  onGenerate,
-  onClear,
-}: {
-  workspaceId: number;
-  nodes: WorkspaceGraphResponse["nodes"];
-  reportState: ReportState;
-  onGenerate: (rootServiceId: number) => void;
-  onClear: () => void;
-}) {
-  const [selectedServiceId, setSelectedServiceId] = useState<string>(nodes[0] ? String(nodes[0].id) : "");
-
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault();
-    if (!selectedServiceId) {
-      return;
-    }
-    onGenerate(Number(selectedServiceId));
-  }
-
-  return (
-    <section className="rounded-lg border border-slate-200 p-4" aria-label={`Impact analysis for workspace ${workspaceId}`}>
-      <form onSubmit={handleSubmit} className="flex flex-wrap items-end gap-3">
-        <div className="flex flex-col gap-1">
-          <label htmlFor="impact-root-service" className="text-sm font-medium text-slate-700">
-            Analyze blast radius if this service fails
-          </label>
-          <select
-            id="impact-root-service"
-            value={selectedServiceId}
-            onChange={(event) => setSelectedServiceId(event.target.value)}
-            className="rounded border border-slate-300 px-2 py-1.5 text-sm"
-          >
-            {nodes.map((node) => (
-              <option key={node.id} value={node.id}>
-                {node.name}
-              </option>
-            ))}
-          </select>
-        </div>
-        <button
-          type="submit"
-          disabled={reportState.status === "loading" || !selectedServiceId}
-          className="rounded bg-slate-900 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
-        >
-          {reportState.status === "loading" ? "Analyzing..." : "Generate impact report"}
-        </button>
-        {reportState.status === "loaded" && (
-          <button type="button" onClick={onClear} className="text-sm text-slate-600 underline">
-            Clear
-          </button>
-        )}
-      </form>
-
-      {reportState.status === "error" && (
-        <p role="alert" className="mt-3 text-sm text-red-600">
-          {reportState.message}
-        </p>
-      )}
-
-      {reportState.status === "loaded" && (
-        <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
-          <span className={`rounded px-2 py-0.5 font-medium ${SEVERITY_BADGE_CLASS[reportState.report.metrics.severity]}`}>
-            {reportState.report.metrics.severity}
-          </span>
-          <span className="text-slate-700">
-            {reportState.report.metrics.affectedServiceCount} service(s) affected (
-            {reportState.report.metrics.serviceImpactPercentage.toFixed(1)}%), across{" "}
-            {reportState.report.metrics.affectedDomainCount} domain(s)
-          </span>
-        </div>
-      )}
-    </section>
-  );
-}
+type PageModal = { kind: "none" } | { kind: "rename" } | { kind: "delete" } | { kind: "invites" } | { kind: "createDependency" };
 
 export function WorkspacePage() {
   const { id } = useParams<{ id: string }>();
+  const workspaceId = Number(id);
+  const navigate = useNavigate();
+
   const [state, setState] = useState<LoadState>({ status: "loading" });
   const [reportState, setReportState] = useState<ReportState>({ status: "idle" });
+  const [modal, setModal] = useState<PageModal>({ kind: "none" });
+  const [isCloning, setIsCloning] = useState(false);
+  const [cloneError, setCloneError] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!id) {
-      return;
-    }
-    let isMounted = true;
+  // No synchronous setState here -- the initial useState above already
+  // covers "loading"/"idle", and this only ever runs once per mount (the
+  // :id-keyed route in App.tsx remounts WorkspacePage on navigation between
+  // workspaces, so there's no same-instance id change to react to).
+  function fetchData() {
+    return Promise.all([getWorkspaceGraph(workspaceId), listDomains(workspaceId)])
+      .then(([graph, domains]) => setState({ status: "loaded", graph, domains }))
+      .catch((err: unknown) => setState({ status: "error", message: getApiErrorMessage(err, "Could not load this workspace") }));
+  }
+
+  // Used after a mutation (rename, delete, create dependency, ...) to
+  // refresh an already-mounted page -- resets to "loading" first since this
+  // runs from an event handler, not an effect.
+  function reload() {
     setState({ status: "loading" });
     setReportState({ status: "idle" });
-    getWorkspaceGraph(Number(id))
-      .then((graph) => {
-        if (isMounted) {
-          setState({ status: "loaded", graph });
-        }
-      })
-      .catch((err: unknown) => {
-        if (isMounted) {
-          setState({ status: "error", message: getApiErrorMessage(err, "Could not load this workspace") });
-        }
-      });
-    return () => {
-      isMounted = false;
-    };
-  }, [id]);
+    fetchData();
+  }
+
+  useEffect(() => {
+    fetchData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function handleGenerateReport(rootServiceId: number) {
-    if (!id) {
-      return;
-    }
     setReportState({ status: "loading" });
-    generateImpactReport(Number(id), rootServiceId)
+    generateImpactReport(workspaceId, rootServiceId)
       .then((report) => setReportState({ status: "loaded", report }))
-      .catch((err: unknown) => {
-        setReportState({ status: "error", message: getApiErrorMessage(err, "Could not generate the impact report") });
-      });
+      .catch((err: unknown) =>
+        setReportState({ status: "error", message: getApiErrorMessage(err, "Could not generate the impact report") }),
+      );
   }
+
+  async function handleClone() {
+    setCloneError(null);
+    setIsCloning(true);
+    try {
+      const cloned = await cloneWorkspace(workspaceId);
+      navigate(`/workspaces/${cloned.id}`);
+    } catch (err) {
+      setCloneError(getApiErrorMessage(err, "Could not clone this workspace"));
+      setIsCloning(false);
+    }
+  }
+
+  if (state.status === "loading") {
+    return (
+      <main className="min-h-screen bg-white p-6">
+        <p className="text-sm text-slate-500">Loading...</p>
+      </main>
+    );
+  }
+
+  if (state.status === "error") {
+    return (
+      <main className="min-h-screen bg-white p-6">
+        <Link to="/dashboard" className="text-sm text-slate-600 underline">
+          Back to dashboard
+        </Link>
+        <p role="alert" className="mt-4 text-sm text-red-600">
+          {state.message}
+        </p>
+      </main>
+    );
+  }
+
+  const { graph, domains } = state;
+  const myDomainIds = new Set(domains.mine.map((d) => d.id));
 
   return (
     <main className="min-h-screen bg-white p-6">
-      <div className="mx-auto max-w-5xl space-y-4">
+      <div className="mx-auto max-w-6xl space-y-6">
         <Link to="/dashboard" className="text-sm text-slate-600 underline">
           Back to dashboard
         </Link>
 
-        {state.status === "loading" && <p className="text-sm text-slate-500">Loading...</p>}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-2xl font-semibold text-slate-900">{graph.name}</h1>
+          <WorkspaceActionBar
+            roles={graph.roles}
+            onRename={() => setModal({ kind: "rename" })}
+            onDelete={() => setModal({ kind: "delete" })}
+            onClone={handleClone}
+            onInvites={() => setModal({ kind: "invites" })}
+          />
+        </div>
 
-        {state.status === "error" && (
+        {isCloning && <p className="text-sm text-slate-500">Cloning workspace...</p>}
+        {cloneError && (
           <p role="alert" className="text-sm text-red-600">
-            {state.message}
+            {cloneError}
           </p>
         )}
 
-        {state.status === "loaded" && (
-          <>
-            <h1 className="text-2xl font-semibold text-slate-900">{state.graph.name}</h1>
-            {state.graph.nodes.length === 0 ? (
-              <p className="text-sm text-slate-500">No services yet in this workspace.</p>
-            ) : (
-              <>
-                <ImpactAnalysisPanel
-                  workspaceId={state.graph.id}
-                  nodes={state.graph.nodes}
-                  reportState={reportState}
-                  onGenerate={handleGenerateReport}
-                  onClear={() => setReportState({ status: "idle" })}
-                />
-                <GraphCanvas
-                  nodes={state.graph.nodes}
-                  edges={state.graph.edges}
-                  impact={
-                    reportState.status === "loaded"
-                      ? { rootServiceId: reportState.report.rootService.id, affected: reportState.report.affectedServices }
-                      : undefined
-                  }
-                />
-              </>
+        <DomainsPanel workspaceId={workspaceId} roles={graph.roles} domains={domains} nodes={graph.nodes} onChanged={reload} />
+
+        <section aria-label="Dependencies">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-lg font-semibold text-slate-900">Dependencies</h2>
+            {myDomainIds.size > 0 && (
+              <Button variant="secondary" onClick={() => setModal({ kind: "createDependency" })} disabled={graph.nodes.length < 2}>
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Add dependency
+              </Button>
             )}
-          </>
+          </div>
+          <DependenciesPanel edges={graph.edges} nodes={graph.nodes} myDomainIds={myDomainIds} onChanged={reload} />
+        </section>
+
+        {graph.nodes.length === 0 ? (
+          <p className="text-sm text-slate-500">Add a domain and a service to see the dependency graph.</p>
+        ) : (
+          <div className="flex flex-col gap-4 lg:flex-row">
+            <div className="flex-1">
+              <GraphCanvas
+                nodes={graph.nodes}
+                edges={graph.edges}
+                impact={
+                  reportState.status === "loaded"
+                    ? { rootServiceId: reportState.report.rootService.id, affected: reportState.report.affectedServices }
+                    : undefined
+                }
+              />
+            </div>
+            <ImpactPanel
+              workspaceId={graph.id}
+              nodes={graph.nodes}
+              reportState={reportState}
+              onGenerate={handleGenerateReport}
+              onClear={() => setReportState({ status: "idle" })}
+            />
+          </div>
         )}
       </div>
+
+      {modal.kind === "rename" && (
+        <RenameModal
+          title="Rename workspace"
+          label="Name"
+          initialValue={graph.name}
+          onClose={() => setModal({ kind: "none" })}
+          onSubmit={async (name) => {
+            await renameWorkspace(workspaceId, name);
+            setModal({ kind: "none" });
+            reload();
+          }}
+        />
+      )}
+
+      {modal.kind === "delete" && (
+        <ConfirmDialog
+          title="Delete workspace"
+          message={`Delete "${graph.name}"? All its domains, services and dependencies are deleted too. This can't be undone.`}
+          onClose={() => setModal({ kind: "none" })}
+          onConfirm={async () => {
+            await deleteWorkspace(workspaceId);
+            navigate("/dashboard");
+          }}
+        />
+      )}
+
+      {modal.kind === "invites" && <InvitesModal workspaceId={workspaceId} onClose={() => setModal({ kind: "none" })} />}
+
+      {modal.kind === "createDependency" && (
+        <CreateDependencyModal
+          workspaceId={workspaceId}
+          nodes={graph.nodes}
+          onClose={() => setModal({ kind: "none" })}
+          onCreated={() => {
+            setModal({ kind: "none" });
+            reload();
+          }}
+        />
+      )}
     </main>
   );
 }
