@@ -67,3 +67,60 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build
+
+  # The one Playwright journey from 07-testing-strategy.md §2 item 8
+  # (frontend/e2e/team-lifecycle.spec.ts), run here after the cheaper backend
+  # and frontend gates already passed -- it is the slowest and most expensive
+  # gate, so it runs last (07 §4's "fail fast on the cheapest checks first").
+  e2e:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci_root_password
+          MYSQL_DATABASE: spidr_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      # --with-deps also installs the OS libraries Chromium needs on a bare
+      # ubuntu-latest runner; without it the browser installs but fails to launch.
+      - name: Install Playwright's Chromium browser
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      # playwright.config.ts's backend webServer runs `npm run start:e2e`, which
+      # (same as the backend job's own pretest:integration hook) loads
+      # backend/.env.test via dotenv-cli. That file is gitignored and never
+      # committed (CLAUDE.md §12), so this step writes a CI-only, throwaway
+      # copy with the same dummy values the backend job above uses directly as
+      # job-level env -- never a real secret, never committed.
+      - name: Write backend/.env.test for the E2E webServer
+        working-directory: backend
+        run: |
+          cat > .env.test <<EOF
+          DATABASE_URL=mysql://root:ci_root_password@127.0.0.1:3306/spidr_test
+          JWT_SECRET=ci-only-dummy-jwt-secret-at-least-32-characters-long
+          EOF
+      - name: Run Playwright E2E suite
+        working-directory: frontend
+        run: npm run test:e2e

@@ -60,4 +60,3 @@ M0 has no automated test suite (nothing to test yet — pure tooling). It's veri
 
 - CI's actual green run is unverified in this session — it can only be confirmed after the owner commits and pushes.
 - `backend/.env` and root `.env` were created by the owner during M1 (Claude's tool access cannot touch `.env` files at all, by design — see `02-database-foundation.md` for the real credential-mismatch debugging story that resulted).
-- `.gitignore` at the repo root has three stray leftover lines (`@"` on line 1; a `Set-Content`/`git status --ignored` fragment on lines 12–13) from however it was originally generated. The actual ignore patterns on lines 2–11 work correctly (verified with `git check-ignore` against `node_modules/` and `.env`), so nothing is functionally broken — but it's worth a one-line cleanup at the owner's convenience.

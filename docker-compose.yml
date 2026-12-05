@@ -13,10 +13,73 @@ services:
       - mysql_data:/var/lib/mysql
       - ./db/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD}"]
+      # -h 127.0.0.1 (not "localhost") forces this over TCP rather than the
+      # local Unix socket. MySQL's entrypoint briefly runs a *temporary*
+      # server, socket-only (port: 0, confirmed in its own startup log), while
+      # it runs init scripts on a fresh volume; a socket-based ping succeeds
+      # against that temporary server and reports "healthy" before the real
+      # server is listening on 3306 at all -- which let `migrate` start and
+      # fail with P1001 against a container Compose had just called healthy.
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-u", "root", "-p${MYSQL_ROOT_PASSWORD}"]
       interval: 5s
       timeout: 5s
       retries: 10
+
+  # One-shot: applies committed migrations, then exits. Builds the backend
+  # image's `deps` stage (full node_modules incl. the `prisma` CLI, plus
+  # prisma/migrations/) rather than the slim `production` stage, which
+  # deliberately has neither.
+  migrate:
+    build:
+      context: ./backend
+      target: deps
+    environment:
+      DATABASE_URL: mysql://${MYSQL_USER}:${MYSQL_PASSWORD}@mysql:3306/${MYSQL_DATABASE}
+    command: ["npx", "prisma", "migrate", "deploy"]
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: "no"
+
+  backend:
+    build:
+      context: ./backend
+      target: production
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 4000
+      DATABASE_URL: mysql://${MYSQL_USER}:${MYSQL_PASSWORD}@mysql:3306/${MYSQL_DATABASE}
+      JWT_SECRET: ${JWT_SECRET}
+      CLIENT_URL: ${CLIENT_URL:-http://localhost:5173}
+    ports:
+      - "${BACKEND_PORT:-4000}:4000"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      # Waits for the migrate container to exit 0, not merely to start --
+      # the backend must never boot against an unmigrated schema.
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:4000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        # Baked into the JS bundle at image-build time -- see frontend/Dockerfile.
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:4000/api}
+    restart: unless-stopped
+    ports:
+      - "${FRONTEND_PORT:-5173}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
 
 volumes:
   mysql_data:
