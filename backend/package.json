@@ -17,7 +17,8 @@
     "prisma:migrate:deploy": "prisma migrate deploy",
     "test:unit": "vitest run --config vitest.config.mts",
     "pretest:integration": "dotenv run -f .env.test -- prisma migrate deploy",
-    "test:integration": "vitest run --config vitest.integration.config.mts"
+    "test:integration": "vitest run --config vitest.integration.config.mts",
+    "start:e2e": "npm run pretest:integration && dotenv run -f .env.test -- tsx src/server.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

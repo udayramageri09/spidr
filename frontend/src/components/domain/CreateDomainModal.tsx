@@ -59,7 +59,9 @@ export function CreateDomainModal({ workspaceId, requiresInviteCode, onClose, on
         {created.developerInviteCode && (
           <div className="mt-3 rounded bg-slate-50 p-3">
             <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Developer invite code</p>
-            <p className="mt-1 font-mono text-sm text-slate-900">{created.developerInviteCode}</p>
+            <p data-testid="developer-invite-code" className="mt-1 font-mono text-sm text-slate-900">
+              {created.developerInviteCode}
+            </p>
             <p className="mt-2 text-xs text-slate-500">
               Share this with anyone who should join this domain as a developer. You can view it again later from
               "Invite codes."
