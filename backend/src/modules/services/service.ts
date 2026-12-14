@@ -1,15 +1,45 @@
 import prisma from "../../config/prisma";
 import { ConflictError, NotFoundError } from "../../errors/AppError";
 import { isForeignKeyConstraintViolation, isUniqueConstraintViolation } from "../../utils/prismaErrors";
+import { recordActivity } from "../activity/service";
 import type { CreateServiceInput, UpdateServiceInput } from "./validators";
 
-interface PublicService {
+export interface PublicService {
   id: number;
   name: string;
   status: "ACTIVE" | "INACTIVE";
+  type: string | null;
+  tier: string | null;
+  description: string | null;
+  onCallContact: string | null;
+  repoUrl: string | null;
 }
 
-export async function createService(input: CreateServiceInput): Promise<PublicService> {
+interface ServiceRow {
+  id: number;
+  name: string;
+  status: "ACTIVE" | "INACTIVE";
+  type: string | null;
+  tier: string | null;
+  description: string | null;
+  onCallContact: string | null;
+  repoUrl: string | null;
+}
+
+function toPublicService(service: ServiceRow): PublicService {
+  return {
+    id: service.id,
+    name: service.name,
+    status: service.status,
+    type: service.type,
+    tier: service.tier,
+    description: service.description,
+    onCallContact: service.onCallContact,
+    repoUrl: service.repoUrl,
+  };
+}
+
+export async function createService(callerId: number, input: CreateServiceInput): Promise<PublicService> {
   const domain = await prisma.domain.findUnique({ where: { id: input.domainId } });
   if (!domain) {
     // Defensive -- requireDomainLead already confirmed this domain exists
@@ -18,10 +48,29 @@ export async function createService(input: CreateServiceInput): Promise<PublicSe
   }
 
   try {
-    const service = await prisma.service.create({
-      data: { workspaceId: domain.workspaceId, domainId: input.domainId, name: input.name },
+    return await prisma.$transaction(async (tx) => {
+      const service = await tx.service.create({
+        data: {
+          workspaceId: domain.workspaceId,
+          domainId: input.domainId,
+          name: input.name,
+          type: input.type,
+          tier: input.tier,
+          description: input.description,
+          onCallContact: input.onCallContact,
+          repoUrl: input.repoUrl,
+        },
+      });
+      await recordActivity(tx, {
+        workspaceId: service.workspaceId,
+        actorId: callerId,
+        action: "CREATED",
+        entityType: "SERVICE",
+        entityId: service.id,
+        entityName: service.name,
+      });
+      return toPublicService(service);
     });
-    return { id: service.id, name: service.name, status: service.status };
   } catch (err) {
     if (isUniqueConstraintViolation(err)) {
       throw new ConflictError("A service with this name already exists in this workspace");
@@ -39,35 +88,44 @@ export async function listServices(
     include: { domain: { select: { leadUserId: true } } },
   });
 
-  const toPublic = (s: { id: number; name: string; status: "ACTIVE" | "INACTIVE" }): PublicService => ({
-    id: s.id,
-    name: s.name,
-    status: s.status,
-  });
-
   // "mine" mirrors domains' mine/others split: services under domains THIS
   // caller leads, not services they merely created (nothing in the schema
   // tracks a service's creator independently of its domain).
-  const mine = services.filter((s) => s.domain.leadUserId === callerId).map(toPublic);
-  const others = services.filter((s) => s.domain.leadUserId !== callerId).map(toPublic);
+  const mine = services.filter((s) => s.domain.leadUserId === callerId).map(toPublicService);
+  const others = services.filter((s) => s.domain.leadUserId !== callerId).map(toPublicService);
   return { mine, others };
 }
 
-export async function updateService(serviceId: number, input: UpdateServiceInput): Promise<PublicService> {
+export async function updateService(callerId: number, serviceId: number, input: UpdateServiceInput): Promise<PublicService> {
   const service = await prisma.service.findUnique({ where: { id: serviceId } });
   if (!service) {
     throw new NotFoundError();
   }
 
   try {
-    const updated = await prisma.service.update({
-      where: { id: serviceId },
-      data: {
-        ...(input.name !== undefined ? { name: input.name } : {}),
-        ...(input.status !== undefined ? { status: input.status } : {}),
-      },
+    return await prisma.$transaction(async (tx) => {
+      const updated = await tx.service.update({
+        where: { id: serviceId },
+        data: {
+          ...(input.name !== undefined ? { name: input.name } : {}),
+          ...(input.status !== undefined ? { status: input.status } : {}),
+          ...(input.type !== undefined ? { type: input.type } : {}),
+          ...(input.tier !== undefined ? { tier: input.tier } : {}),
+          ...(input.description !== undefined ? { description: input.description } : {}),
+          ...(input.onCallContact !== undefined ? { onCallContact: input.onCallContact } : {}),
+          ...(input.repoUrl !== undefined ? { repoUrl: input.repoUrl } : {}),
+        },
+      });
+      await recordActivity(tx, {
+        workspaceId: updated.workspaceId,
+        actorId: callerId,
+        action: "UPDATED",
+        entityType: "SERVICE",
+        entityId: updated.id,
+        entityName: updated.name,
+      });
+      return toPublicService(updated);
     });
-    return { id: updated.id, name: updated.name, status: updated.status };
   } catch (err) {
     if (isUniqueConstraintViolation(err)) {
       throw new ConflictError("A service with this name already exists in this workspace");
@@ -76,7 +134,7 @@ export async function updateService(serviceId: number, input: UpdateServiceInput
   }
 }
 
-export async function deleteService(serviceId: number): Promise<{ message: string }> {
+export async function deleteService(callerId: number, serviceId: number): Promise<{ message: string }> {
   const service = await prisma.service.findUnique({ where: { id: serviceId } });
   if (!service) {
     throw new NotFoundError();
@@ -90,7 +148,17 @@ export async function deleteService(serviceId: number): Promise<{ message: strin
   }
 
   try {
-    await prisma.service.delete({ where: { id: serviceId } });
+    await prisma.$transaction(async (tx) => {
+      await tx.service.delete({ where: { id: serviceId } });
+      await recordActivity(tx, {
+        workspaceId: service.workspaceId,
+        actorId: callerId,
+        action: "DELETED",
+        entityType: "SERVICE",
+        entityId: service.id,
+        entityName: service.name,
+      });
+    });
   } catch (err) {
     // Defense in depth against the race the count check above can't fully
     // close: a dependency created between the count and this delete would

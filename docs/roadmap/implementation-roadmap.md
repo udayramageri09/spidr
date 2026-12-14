@@ -246,6 +246,44 @@ Each milestone follows CLAUDE.md §14 (Phase 3/4/5 structure) and §16-17 (hands
 
 ---
 
+## M12 — Foundation: Service Metadata, Change History, Demo Mode, Services-as-Code
+
+**Added 2026-12-05, after the planned 11-milestone build was already complete** (decision log B17–B20). Not part of the original Phase 2 architecture — a new scope the owner requested on top of the finished product, bundling four features under one milestone because they share a foundation (all four touch `Service`/`Dependency` and the same authz primitives).
+
+**Objective**: make SPIDR's data richer and easier to populate/inspect without a real team behind it yet — service metadata for context, a change history for accountability, a demo mode for showing the product without a real workspace, and an import/export path so a workspace's shape can be written as a file instead of clicked together by hand.
+
+**Features**:
+1. Service metadata: `type` (`ServiceType`), `tier` (`ServiceTier`), `description`, `onCallContact`, `repoUrl` — all optional (B17).
+2. `ActivityLog`: who created/updated/deleted a service or dependency, when; one workspace-scoped, paginated read endpoint (B18).
+3. Demo mode: `POST /api/demo/session` provisions an isolated, TTL-expiring demo workspace from one of two realistic templates (B19).
+4. Services-as-code: a documented YAML schema, import from that YAML or from `docker-compose.yml`, line-numbered validation errors, preview-before-apply, transactional apply, export back to YAML (B20).
+
+**Files/modules expected**: a new Prisma migration (`Service` columns + `ActivityLog` model + `User.isDemo`/`demoExpiresAt`); `backend/src/modules/services/**` extended; new `backend/src/modules/activity/**`, `backend/src/modules/demo/**`, `backend/src/modules/servicesAsCode/**`; `docs/architecture/09-services-as-code.md`; `docs/learning/13-foundation-milestone.md`.
+
+**Dependencies**: M1 (schema), M3 (authz primitives), M5 (service module), M7 (nothing new for the graph module itself — B17 is explicit that neither new field is read by `backend/src/graph/**`).
+
+**Tests and acceptance criteria**: migration applies cleanly against the real test database; integration tests cover service-metadata CRUD, activity-log authorization and pagination, demo-session isolation (a demo session can never read or write another user's workspace) and expiry, and import/export including a validation-error-with-line-number case and a full export→import round trip; all quality gates (lint/typecheck/unit/integration/build, both packages) green.
+
+**Concepts you must learn**: denormalized "snapshot" fields in an audit log (why `ActivityLog.actorName`/`entityName` are copied at write time instead of only joined live) and `onDelete: SetNull` vs `Restrict` for an FK that must outlive the row it points to; lazy (on-next-use) cleanup vs a scheduled job for time-bounded data; recovering source line numbers from a parsed YAML AST for user-facing validation errors; designing a transactional "all-or-nothing" apply that re-validates rather than trusting a cached preview.
+
+**Practical exercises**: use the Network tab to watch a demo session's token being issued with no login step, then confirm in DevTools' Application tab that it's stored exactly like a real login token; deliberately misname a `dependsOn` reference in an import YAML and confirm the reported line number points at the right row; use a breakpoint in `requireWorkspaceRole` to confirm a demo user's workspace id never resolves for any other user's token.
+
+**Interview questions**: "Why snapshot the actor's name into an audit log row instead of only storing a foreign key?" "Your import endpoint has both a preview and an apply step that both validate — why not trust the preview's result at apply time?" "How do you keep a 'try it without signing up' feature from ever touching real users' data, structurally, not just by convention?"
+
+---
+
+## M13 — Reserved (scope not yet defined)
+
+**Status: NOT STARTED, scope TBD.** Added as a placeholder alongside M12/M14 per the owner's 2026-12-05 instruction, which named a three-milestone range but scoped only M12 in detail (decision log B21). Do not infer or build toward any particular feature set for this milestone until the owner defines one.
+
+---
+
+## M14 — Reserved (scope not yet defined)
+
+**Status: NOT STARTED, scope TBD.** Same as M13 (B21) — a reserved slot, not a commitment.
+
+---
+
 ## Cross-Milestone Notes
 
 - **No milestone may be skipped or reordered in a way that builds a workspace-scoped feature before M3.** This is the single hard rule in this roadmap, and it exists because the audit traced the original project's most serious findings directly to authorization being bolted on per-feature instead of built once, first (`docs/ORIGINAL_SOURCE_AUDIT.md` §6, `01-source-reuse-assessment.md` §2).

@@ -25,3 +25,13 @@ export const joinLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
 });
+
+// Demo-session creation (decision B19): each call provisions a real user plus
+// a dozen-plus service rows, more expensive than a plain register, so this is
+// stricter than registerLimiter's 20/15min.
+export const demoLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+});

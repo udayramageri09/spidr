@@ -22,19 +22,53 @@ enum ServiceStatus {
   INACTIVE
 }
 
+// Service metadata (decision log B17, supersedes B13) -- purely descriptive,
+// read by neither backend/src/graph/** nor the impact-analysis module.
+enum ServiceType {
+  API
+  DATABASE
+  CACHE
+  QUEUE
+  WORKER
+  EXTERNAL
+  FRONTEND
+}
+
+enum ServiceTier {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum ActivityAction {
+  CREATED
+  UPDATED
+  DELETED
+}
+
+enum ActivityEntityType {
+  SERVICE
+  DEPENDENCY
+}
+
 model User {
-  id           Int      @id @default(autoincrement())
-  name         String   @db.VarChar(100)
-  email        String   @unique @db.VarChar(255)
-  passwordHash String   @db.VarChar(255)
-  tokenVersion Int      @default(0) // revocation nonce -- see docs/architecture/06-security-architecture.md §2.
+  id            Int       @id @default(autoincrement())
+  name          String    @db.VarChar(100)
+  email         String    @unique @db.VarChar(255)
+  passwordHash  String    @db.VarChar(255)
+  tokenVersion  Int       @default(0) // revocation nonce -- see docs/architecture/06-security-architecture.md §2.
   // Incremented on password change / explicit "log out everywhere";
   // included in the JWT payload and checked on every request.
-  createdAt    DateTime @default(now())
+  isDemo        Boolean   @default(false) // decision B19 -- marks a demo-mode account for
+  // the authenticate middleware's expiry check and for lazy cleanup's query.
+  demoExpiresAt DateTime? // null for every real account; set on demo accounts only.
+  createdAt     DateTime  @default(now())
 
   ownedWorkspaces Workspace[]       @relation("WorkspaceOwner")
   ledDomains      Domain[]          @relation("DomainLead")
   memberships     WorkspaceMember[]
+  activityLogs    ActivityLog[]
 
   @@map("users")
 }
@@ -52,6 +86,7 @@ model Workspace {
   dependencies Dependency[]
   members      WorkspaceMember[]
   invites      WorkspaceInvite[]
+  activityLogs ActivityLog[]
 
   // Enforces per-owner uniqueness for PERSONAL workspace names (directly expressible).
   // TEAM-name global uniqueness is NOT enforced at the DB level -- MySQL/Prisma has no
@@ -82,12 +117,17 @@ model Domain {
 }
 
 model Service {
-  id          Int           @id @default(autoincrement())
-  workspaceId Int
-  domainId    Int
-  name        String        @db.VarChar(150)
-  status      ServiceStatus @default(ACTIVE)
-  createdAt   DateTime      @default(now())
+  id            Int           @id @default(autoincrement())
+  workspaceId   Int
+  domainId      Int
+  name          String        @db.VarChar(150)
+  status        ServiceStatus @default(ACTIVE)
+  type          ServiceType? // decision B17 -- nullable, optional, no default; a service
+  tier          ServiceTier? // created before this migration (or that never sets these) behaves
+  description   String?       @db.VarChar(500) // exactly as it did before. None of the four is read
+  onCallContact String?       @db.VarChar(255) // by backend/src/graph/** or the impact-analysis module.
+  repoUrl       String?       @db.VarChar(500)
+  createdAt     DateTime      @default(now())
 
   workspace     Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
   domain        Domain       @relation(fields: [domainId], references: [id], onDelete: Restrict)
@@ -152,4 +192,30 @@ model WorkspaceInvite {
 
   @@index([workspaceId, role])
   @@map("workspace_invites")
+}
+
+// Change-history / audit trail for Service and Dependency writes (decision B18).
+// Both the actor and the acted-on entity are captured by snapshot (actorName,
+// entityName) in addition to by id -- a log entry must stay meaningful after
+// the user who made the change, or the row they changed, is later deleted.
+// actorId is nullable + SetNull (not Restrict) specifically so an ordinary
+// user's account deletion (CLAUDE.md §6/08-decision-log.md) is never blocked
+// by having once edited a service somewhere -- the whole point of an
+// append-only log is that it outlives the things it references.
+model ActivityLog {
+  id          Int                @id @default(autoincrement())
+  workspaceId Int
+  actorId     Int?
+  actorName   String             @db.VarChar(100)
+  action      ActivityAction
+  entityType  ActivityEntityType
+  entityId    Int
+  entityName  String             @db.VarChar(150)
+  createdAt   DateTime           @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  actor     User?     @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt])
+  @@map("activity_logs")
 }

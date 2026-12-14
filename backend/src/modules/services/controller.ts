@@ -4,7 +4,7 @@ import { createServiceSchema, listServicesQuerySchema, updateServiceSchema } fro
 
 export async function create(req: Request, res: Response): Promise<void> {
   const input = createServiceSchema.parse(req.body);
-  const service = await serviceService.createService(input);
+  const service = await serviceService.createService(req.auth!.userId, input);
   res.status(201).json({ data: service });
 }
 
@@ -17,12 +17,12 @@ export async function list(req: Request, res: Response): Promise<void> {
 export async function update(req: Request, res: Response): Promise<void> {
   const serviceId = Number(req.params.id);
   const input = updateServiceSchema.parse(req.body);
-  const result = await serviceService.updateService(serviceId, input);
+  const result = await serviceService.updateService(req.auth!.userId, serviceId, input);
   res.status(200).json({ data: result });
 }
 
 export async function remove(req: Request, res: Response): Promise<void> {
   const serviceId = Number(req.params.id);
-  const result = await serviceService.deleteService(serviceId);
+  const result = await serviceService.deleteService(req.auth!.userId, serviceId);
   res.status(200).json({ data: result });
 }

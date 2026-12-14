@@ -50,6 +50,69 @@ describe("POST /api/services -- lead of the target domain", () => {
   });
 });
 
+describe("Service metadata (decision B17)", () => {
+  it("accepts full metadata on create and returns it unmodified", async () => {
+    const fixture: AuthzFixture = await buildAuthzFixture();
+
+    const res = await request(app)
+      .post("/api/services")
+      .set("Authorization", `Bearer ${fixture.leadA.token}`)
+      .send({
+        domainId: fixture.domainA.id,
+        name: "metadata-service",
+        type: "DATABASE",
+        tier: "CRITICAL",
+        description: "Primary datastore.",
+        onCallContact: "oncall@example.com",
+        repoUrl: "https://github.com/example-org/db",
+      });
+
+    expect(res.status).toBe(201);
+    expect(res.body.data).toMatchObject({
+      type: "DATABASE",
+      tier: "CRITICAL",
+      description: "Primary datastore.",
+      onCallContact: "oncall@example.com",
+      repoUrl: "https://github.com/example-org/db",
+    });
+  });
+
+  it("defaults every metadata field to null when none is given -- pre-M12 behavior is unchanged", async () => {
+    const fixture: AuthzFixture = await buildAuthzFixture();
+
+    const res = await request(app)
+      .post("/api/services")
+      .set("Authorization", `Bearer ${fixture.leadA.token}`)
+      .send({ domainId: fixture.domainA.id, name: "bare-service" });
+
+    expect(res.status).toBe(201);
+    expect(res.body.data).toMatchObject({ type: null, tier: null, description: null, onCallContact: null, repoUrl: null });
+  });
+
+  it("rejects an invalid repoUrl (400)", async () => {
+    const fixture: AuthzFixture = await buildAuthzFixture();
+
+    const res = await request(app)
+      .post("/api/services")
+      .set("Authorization", `Bearer ${fixture.leadA.token}`)
+      .send({ domainId: fixture.domainA.id, name: "bad-url-service", repoUrl: "not-a-url" });
+
+    expect(res.status).toBe(400);
+  });
+
+  it("the lead of the domain can update only metadata, leaving name/status untouched", async () => {
+    const fixture: AuthzFixture = await buildAuthzFixture();
+
+    const res = await request(app)
+      .patch(`/api/services/${fixture.serviceA.id}`)
+      .set("Authorization", `Bearer ${fixture.leadA.token}`)
+      .send({ tier: "LOW", onCallContact: "new-oncall@example.com" });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toMatchObject({ name: "service-a", status: "ACTIVE", tier: "LOW", onCallContact: "new-oncall@example.com" });
+  });
+});
+
 describe("GET /api/services?workspaceId= -- mine/others by domain leadership", () => {
   it("splits services by whether the caller leads their domain", async () => {
     const fixture: AuthzFixture = await buildAuthzFixture();

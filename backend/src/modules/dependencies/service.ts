@@ -2,6 +2,7 @@ import prisma from "../../config/prisma";
 import { ConflictError, ForbiddenError, NotFoundError } from "../../errors/AppError";
 import { getWorkspaceRoles } from "../../authz/getWorkspaceRoles";
 import { isUniqueConstraintViolation } from "../../utils/prismaErrors";
+import { recordActivity } from "../activity/service";
 import type { CreateDependencyInput } from "./validators";
 
 interface PublicDependency {
@@ -13,6 +14,7 @@ interface PublicDependency {
 
 interface ServiceWithDomainLead {
   id: number;
+  name: string;
   workspaceId: number;
   domain: { leadUserId: number };
 }
@@ -20,7 +22,7 @@ interface ServiceWithDomainLead {
 async function getServiceWithDomainLead(serviceId: number): Promise<ServiceWithDomainLead | null> {
   return prisma.service.findUnique({
     where: { id: serviceId },
-    select: { id: true, workspaceId: true, domain: { select: { leadUserId: true } } },
+    select: { id: true, name: true, workspaceId: true, domain: { select: { leadUserId: true } } },
   });
 }
 
@@ -68,10 +70,20 @@ export async function createDependency(callerId: number, input: CreateDependency
   }
 
   try {
-    const dependency = await prisma.dependency.create({
-      data: { workspaceId: input.workspaceId, sourceId: input.sourceServiceId, targetId: input.targetServiceId },
+    return await prisma.$transaction(async (tx) => {
+      const dependency = await tx.dependency.create({
+        data: { workspaceId: input.workspaceId, sourceId: input.sourceServiceId, targetId: input.targetServiceId },
+      });
+      await recordActivity(tx, {
+        workspaceId: dependency.workspaceId,
+        actorId: callerId,
+        action: "CREATED",
+        entityType: "DEPENDENCY",
+        entityId: dependency.id,
+        entityName: `${source.name} -> ${target.name}`,
+      });
+      return { id: dependency.id, workspaceId: dependency.workspaceId, sourceId: dependency.sourceId, targetId: dependency.targetId };
     });
-    return { id: dependency.id, workspaceId: dependency.workspaceId, sourceId: dependency.sourceId, targetId: dependency.targetId };
   } catch (err) {
     if (isUniqueConstraintViolation(err)) {
       throw new ConflictError("This dependency already exists");
@@ -98,7 +110,17 @@ export async function deleteDependency(callerId: number, dependencyId: number): 
 
   await assertLeadsSourceOrTarget(callerId, dependency.workspaceId, source, target);
 
-  await prisma.dependency.delete({ where: { id: dependencyId } });
+  await prisma.$transaction(async (tx) => {
+    await tx.dependency.delete({ where: { id: dependencyId } });
+    await recordActivity(tx, {
+      workspaceId: dependency.workspaceId,
+      actorId: callerId,
+      action: "DELETED",
+      entityType: "DEPENDENCY",
+      entityId: dependency.id,
+      entityName: `${source.name} -> ${target.name}`,
+    });
+  });
   return { message: "Dependency deleted" };
 }
 

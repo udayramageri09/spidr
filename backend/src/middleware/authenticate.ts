@@ -42,11 +42,22 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
 
   const user = await prisma.user.findUnique({
     where: { id: decoded.userId },
-    select: { id: true, tokenVersion: true },
+    select: { id: true, tokenVersion: true, isDemo: true, demoExpiresAt: true },
   });
 
   if (!user || user.tokenVersion !== decoded.tokenVersion) {
     next(new UnauthorizedError("Token no longer valid"));
+    return;
+  }
+
+  // Decision B19: an expired demo session's token is rejected the same way a
+  // tokenVersion mismatch is -- same family of check, same response, so a
+  // demo user sees nothing different from "your session expired, log in
+  // again" (there is no "log in again" for a demo account; the frontend's
+  // only option is to start a new demo session). The underlying row itself
+  // is cleaned up lazily, by the next POST /api/demo/session call, not here.
+  if (user.isDemo && user.demoExpiresAt !== null && user.demoExpiresAt < new Date()) {
+    next(new UnauthorizedError("Demo session expired"));
     return;
   }
 
