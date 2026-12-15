@@ -1,1 +1,24 @@
 @import "tailwindcss";
+
+/* Incident-mode "flowing" edges along a revealed impact path -- plain CSS
+   (not motion-value-tracked) so it stays cheap even with 100+ edges on
+   screen; React Flow only needs to add/remove this class, never re-render
+   the edge itself. prefers-reduced-motion is honored directly here as well
+   as via the shared usePrefersReducedMotion hook (lib/motionConfig.ts),
+   since this animation is driven by the browser's own CSS engine, not React. */
+@keyframes spidr-edge-flow {
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+
+.spidr-edge-flow path {
+  stroke-dasharray: 6 4;
+  animation: spidr-edge-flow 0.6s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spidr-edge-flow path {
+    animation: none;
+  }
+}

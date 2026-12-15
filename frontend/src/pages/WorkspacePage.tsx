@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Plus } from "lucide-react";
+import { Plus, FileCog, Radar, HeartPulse } from "lucide-react";
 import {
   cloneWorkspace,
   deleteWorkspace,
@@ -11,23 +11,32 @@ import {
 import { listDomains } from "../api/domains";
 import { getApiErrorMessage } from "../lib/apiError";
 import { GraphCanvas } from "../components/graph/GraphCanvas";
+import { GraphToolsPanel } from "../components/graph/GraphToolsPanel";
 import { ImpactPanel, type ReportState } from "../components/graph/ImpactPanel";
 import { WorkspaceActionBar } from "../components/workspace/WorkspaceActionBar";
 import { InvitesModal } from "../components/workspace/InvitesModal";
+import { ImportExportModal } from "../components/workspace/ImportExportModal";
 import { DomainsPanel } from "../components/domain/DomainsPanel";
 import { DependenciesPanel } from "../components/dependency/DependenciesPanel";
 import { CreateDependencyModal } from "../components/dependency/CreateDependencyModal";
+import { ServiceDetailDrawer } from "../components/service/ServiceDetailDrawer";
 import { RenameModal } from "../components/common/RenameModal";
 import { ConfirmDialog } from "../components/common/ConfirmDialog";
 import { Button } from "../components/common/Button";
-import type { DomainsListResponse, WorkspaceGraphResponse } from "../types/api";
+import type { DomainsListResponse, GraphNode, WorkspaceGraphResponse } from "../types/api";
 
 type LoadState =
   | { status: "loading" }
   | { status: "error"; message: string }
   | { status: "loaded"; graph: WorkspaceGraphResponse; domains: DomainsListResponse };
 
-type PageModal = { kind: "none" } | { kind: "rename" } | { kind: "delete" } | { kind: "invites" } | { kind: "createDependency" };
+type PageModal =
+  | { kind: "none" }
+  | { kind: "rename" }
+  | { kind: "delete" }
+  | { kind: "invites" }
+  | { kind: "createDependency" }
+  | { kind: "importExport" };
 
 export function WorkspacePage() {
   const { id } = useParams<{ id: string }>();
@@ -39,6 +48,9 @@ export function WorkspacePage() {
   const [modal, setModal] = useState<PageModal>({ kind: "none" });
   const [isCloning, setIsCloning] = useState(false);
   const [cloneError, setCloneError] = useState<string | null>(null);
+  const [focusedIds, setFocusedIds] = useState<Set<number> | undefined>(undefined);
+  const [pathIds, setPathIds] = useState<number[] | undefined>(undefined);
+  const [selectedService, setSelectedService] = useState<GraphNode | null>(null);
 
   // No synchronous setState here -- the initial useState above already
   // covers "loading"/"idle", and this only ever runs once per mount (the
@@ -118,13 +130,31 @@ export function WorkspacePage() {
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-2xl font-semibold text-slate-900">{graph.name}</h1>
-          <WorkspaceActionBar
-            roles={graph.roles}
-            onRename={() => setModal({ kind: "rename" })}
-            onDelete={() => setModal({ kind: "delete" })}
-            onClone={handleClone}
-            onInvites={() => setModal({ kind: "invites" })}
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <Link to={`/workspaces/${workspaceId}/incident`}>
+              <Button variant="secondary">
+                <Radar className="h-4 w-4" aria-hidden="true" />
+                Incident mode
+              </Button>
+            </Link>
+            <Link to={`/workspaces/${workspaceId}/health`}>
+              <Button variant="secondary">
+                <HeartPulse className="h-4 w-4" aria-hidden="true" />
+                Health dashboard
+              </Button>
+            </Link>
+            <Button variant="secondary" onClick={() => setModal({ kind: "importExport" })}>
+              <FileCog className="h-4 w-4" aria-hidden="true" />
+              Import / export
+            </Button>
+            <WorkspaceActionBar
+              roles={graph.roles}
+              onRename={() => setModal({ kind: "rename" })}
+              onDelete={() => setModal({ kind: "delete" })}
+              onClone={handleClone}
+              onInvites={() => setModal({ kind: "invites" })}
+            />
+          </div>
         </div>
 
         {isCloning && <p className="text-sm text-slate-500">Cloning workspace...</p>}
@@ -152,26 +182,39 @@ export function WorkspacePage() {
         {graph.nodes.length === 0 ? (
           <p className="text-sm text-slate-500">Add a domain and a service to see the dependency graph.</p>
         ) : (
-          <div className="flex flex-col gap-4 lg:flex-row">
-            <div className="flex-1">
-              <GraphCanvas
+          <>
+            <GraphToolsPanel
+              workspaceId={workspaceId}
+              nodes={graph.nodes}
+              onFocusChange={setFocusedIds}
+              onPathChange={setPathIds}
+            />
+            <div className="flex flex-col gap-4 lg:flex-row">
+              <div className="flex-1">
+                <GraphCanvas
+                  nodes={graph.nodes}
+                  edges={graph.edges}
+                  domains={[...domains.mine, ...domains.others]}
+                  domainTint
+                  focusedIds={focusedIds}
+                  pathIds={pathIds}
+                  onNodeClick={(serviceId) => setSelectedService(graph.nodes.find((n) => n.id === serviceId) ?? null)}
+                  impact={
+                    reportState.status === "loaded"
+                      ? { rootServiceId: reportState.report.rootService.id, affected: reportState.report.affectedServices }
+                      : undefined
+                  }
+                />
+              </div>
+              <ImpactPanel
+                workspaceId={graph.id}
                 nodes={graph.nodes}
-                edges={graph.edges}
-                impact={
-                  reportState.status === "loaded"
-                    ? { rootServiceId: reportState.report.rootService.id, affected: reportState.report.affectedServices }
-                    : undefined
-                }
+                reportState={reportState}
+                onGenerate={handleGenerateReport}
+                onClear={() => setReportState({ status: "idle" })}
               />
             </div>
-            <ImpactPanel
-              workspaceId={graph.id}
-              nodes={graph.nodes}
-              reportState={reportState}
-              onGenerate={handleGenerateReport}
-              onClear={() => setReportState({ status: "idle" })}
-            />
-          </div>
+          </>
         )}
       </div>
 
@@ -212,6 +255,26 @@ export function WorkspacePage() {
             setModal({ kind: "none" });
             reload();
           }}
+        />
+      )}
+
+      {modal.kind === "importExport" && (
+        <ImportExportModal
+          workspaceId={workspaceId}
+          onClose={() => setModal({ kind: "none" })}
+          onImported={() => {
+            setModal({ kind: "none" });
+            reload();
+          }}
+        />
+      )}
+
+      {selectedService && (
+        <ServiceDetailDrawer
+          key={selectedService.id}
+          workspaceId={workspaceId}
+          service={selectedService}
+          onClose={() => setSelectedService(null)}
         />
       )}
     </main>

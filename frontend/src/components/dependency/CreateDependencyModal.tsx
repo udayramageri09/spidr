@@ -1,10 +1,11 @@
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { Modal } from "../common/Modal";
 import { Button } from "../common/Button";
 import { FormField } from "../common/FormField";
+import { ChangeSafetyBadge } from "../analysis/ChangeSafetyBadge";
 import { createDependency } from "../../api/dependencies";
 import { getApiErrorMessage } from "../../lib/apiError";
-import type { GraphNode } from "../../types/api";
+import type { GraphNode, WhatIfEdit } from "../../types/api";
 
 interface CreateDependencyModalProps {
   workspaceId: number;
@@ -22,6 +23,19 @@ export function CreateDependencyModal({ workspaceId, nodes, onClose, onCreated }
   const [targetId, setTargetId] = useState<string>(nodes[1] ? String(nodes[1].id) : "");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Memoized on the actual ids, not recreated as a fresh object every render
+  // (e.g. while isSubmitting flips) -- ChangeSafetyBadge compares `edit` by
+  // reference to tell "still checking the current selection" apart from "a
+  // newer selection superseded this in-flight check", so a stable identity
+  // here is what keeps it from re-querying on every unrelated re-render.
+  const safetyEdit: WhatIfEdit | null = useMemo(
+    () =>
+      sourceId && targetId && sourceId !== targetId
+        ? { type: "ADD_EDGE", sourceId: Number(sourceId), targetId: Number(targetId) }
+        : null,
+    [sourceId, targetId],
+  );
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
@@ -80,6 +94,8 @@ export function CreateDependencyModal({ workspaceId, nodes, onClose, onCreated }
             </select>
           )}
         </FormField>
+
+        <ChangeSafetyBadge workspaceId={workspaceId} edit={safetyEdit} />
 
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="secondary" onClick={onClose} disabled={isSubmitting}>

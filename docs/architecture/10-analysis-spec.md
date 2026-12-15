@@ -348,6 +348,18 @@ defaultWeight: 1
 | `LOW` | 1 |
 | *(unset)* | 1 (same as `LOW` — default, not a penalty or a bonus) |
 
+### 7.1 Ownership Gaps (M14, business rule, not a graph algorithm)
+
+`HealthReportResult` (§8's sibling report, assembled in `modules/analysis/healthReport.ts`) gains an `ownershipGaps` field: every service whose `tier` is `CRITICAL` or `HIGH` **and** whose `onCallContact` is null/empty. This is a single `Array.filter` over the already-loaded `graph.services` — it reads no adjacency, runs no traversal, and lives entirely outside `backend/src/graph/**`, by the same separation `§6`'s risk-score tier weighting already draws between "business metadata" and "pure graph" concerns (see `08-decision-log.md` B25).
+
+No domain-level ownership gap is computed or reported: `Domain.leadUserId` is non-nullable (`08` B1), so by construction every domain has exactly one lead at all times. The service-level check above is the only ownership signal the current schema can produce a gap for.
+
+```json
+{ "serviceId": 7, "serviceName": "Payment", "tier": "CRITICAL" }
+```
+
+A `CRITICAL`/`HIGH` service *with* `onCallContact` set, and any `MEDIUM`/`LOW`/untiered service regardless of `onCallContact`, never appears in this list.
+
 ---
 
 ## 8. Path Finder and Bounded Neighborhood ("Focus Mode")

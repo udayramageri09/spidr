@@ -8,8 +8,8 @@ const { createDependencyMock } = vi.hoisted(() => ({ createDependencyMock: vi.fn
 vi.mock("../../api/dependencies", () => ({ createDependency: createDependencyMock }));
 
 const nodes: GraphNode[] = [
-  { id: 1, name: "api-gateway", domainId: 1, status: "ACTIVE" },
-  { id: 2, name: "auth-service", domainId: 1, status: "ACTIVE" },
+  { id: 1, name: "api-gateway", domainId: 1, status: "ACTIVE", type: null, tier: null, description: null, onCallContact: null, repoUrl: null },
+  { id: 2, name: "auth-service", domainId: 1, status: "ACTIVE", type: null, tier: null, description: null, onCallContact: null, repoUrl: null },
 ];
 
 describe("CreateDependencyModal -- form validation", () => {

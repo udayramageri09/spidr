@@ -8,13 +8,19 @@ import ReactFlow, {
   type Node,
 } from "reactflow";
 import "reactflow/dist/style.css";
-import { buildFlowGraph, type ImpactHighlight } from "./buildFlowGraph";
-import type { GraphEdge, GraphNode } from "../../types/api";
+import { buildFlowGraph, type BuildFlowGraphOptions } from "./buildFlowGraph";
+import { GraphLegend } from "./GraphLegend";
+import type { Domain, GraphEdge, GraphNode } from "../../types/api";
 
-interface GraphCanvasProps {
+interface GraphCanvasProps extends BuildFlowGraphOptions {
   nodes: GraphNode[];
   edges: GraphEdge[];
-  impact?: ImpactHighlight;
+  // Only rendered when both are given -- the legend only makes sense once
+  // there's more than a trivial, single-domain graph to explain.
+  domains?: Domain[];
+  // The service detail drawer's trigger -- omit to make nodes inert, same as
+  // before this prop existed.
+  onNodeClick?: (serviceId: number) => void;
 }
 
 // No custom node/edge types are used (buildFlowGraph never sets a `type`),
@@ -68,18 +74,43 @@ function SearchPanel({ nodes }: { nodes: Node[] }) {
   );
 }
 
-export function GraphCanvas({ nodes, edges, impact }: GraphCanvasProps) {
-  const { flowNodes, flowEdges } = useMemo(() => buildFlowGraph(nodes, edges, impact), [nodes, edges, impact]);
+export function GraphCanvas({ nodes, edges, domains, onNodeClick, ...highlightOptions }: GraphCanvasProps) {
+  const { flowNodes, flowEdges } = useMemo(
+    () => buildFlowGraph(nodes, edges, highlightOptions),
+    // highlightOptions is a fresh object every render by construction (rest
+    // spread) -- depend on its meaningful fields directly instead, so this
+    // doesn't recompute (and re-trigger the CSS transition) on every parent
+    // re-render that doesn't actually change any highlight.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      nodes,
+      edges,
+      highlightOptions.impact,
+      highlightOptions.multiImpact,
+      highlightOptions.cycleMemberIds,
+      highlightOptions.pathIds,
+      highlightOptions.focusedIds,
+      highlightOptions.domainTint,
+    ],
+  );
 
   return (
-    <div style={{ width: "100%", height: "600px" }} data-testid="graph-canvas">
+    <div style={{ width: "100%", height: "600px" }} data-testid="graph-canvas" className="relative">
       <ReactFlowProvider>
-        <ReactFlow nodes={flowNodes} edges={flowEdges} nodeTypes={nodeTypes} edgeTypes={edgeTypes} fitView>
+        <ReactFlow
+          nodes={flowNodes}
+          edges={flowEdges}
+          nodeTypes={nodeTypes}
+          edgeTypes={edgeTypes}
+          fitView
+          onNodeClick={onNodeClick ? (_event, node) => onNodeClick(Number(node.id)) : undefined}
+        >
           <Background />
           <Controls />
           <SearchPanel nodes={flowNodes} />
         </ReactFlow>
       </ReactFlowProvider>
+      {domains && domains.length > 0 && <GraphLegend domains={domains} />}
     </div>
   );
 }

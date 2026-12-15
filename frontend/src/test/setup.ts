@@ -59,3 +59,19 @@ Object.defineProperty(globalThis, "DOMMatrixReadOnly", {
   configurable: true,
   value: DOMMatrixReadOnlyMock,
 });
+
+// jsdom has no matchMedia implementation. lib/motionConfig.ts's
+// usePrefersReducedMotion() calls it on every mount (incident mode, the
+// landing page, ...) -- a minimal stub that always reports "not reduced"
+// and a no-op listener API is enough for every test that doesn't explicitly
+// care about the reduced-motion branch.
+Object.defineProperty(window, "matchMedia", {
+  writable: true,
+  configurable: true,
+  value: (query: string) => ({
+    matches: false,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }),
+});

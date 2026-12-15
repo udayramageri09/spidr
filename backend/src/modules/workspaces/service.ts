@@ -120,6 +120,14 @@ export async function getWorkspaceGraph(userId: number, workspaceId: number) {
       name: service.name,
       domainId: service.domainId,
       status: service.status,
+      // M14: the service detail drawer reads these -- decision B17's
+      // metadata fields existed since M12 but had no frontend consumer
+      // until now, so this mapping never surfaced them.
+      type: service.type,
+      tier: service.tier,
+      description: service.description,
+      onCallContact: service.onCallContact,
+      repoUrl: service.repoUrl,
     })),
     edges: dependencies.map((dependency) => ({
       id: dependency.id,

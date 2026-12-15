@@ -70,7 +70,19 @@ describe("GET /api/workspaces/:id/graph -- role derivation", () => {
     const res = await getGraph(fixture.workspace.id, fixture.owner.token);
     expect(res.status).toBe(200);
     expect(res.body.data.nodes).toEqual([
-      { id: fixture.serviceA.id, name: "service-a", domainId: fixture.domainA.id, status: "ACTIVE" },
+      {
+        id: fixture.serviceA.id,
+        name: "service-a",
+        domainId: fixture.domainA.id,
+        status: "ACTIVE",
+        // M14: the service detail drawer reads these (decision B17's
+        // metadata, previously queried but never mapped onto a graph node).
+        type: null,
+        tier: null,
+        description: null,
+        onCallContact: null,
+        repoUrl: null,
+      },
     ]);
     expect(res.body.data.edges).toEqual([]);
   });

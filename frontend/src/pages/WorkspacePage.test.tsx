@@ -26,9 +26,9 @@ const graph: WorkspaceGraphResponse = {
   type: "TEAM",
   roles: ["OWNER"],
   nodes: [
-    { id: 1, name: "api-gateway", domainId: 1, status: "ACTIVE" },
-    { id: 2, name: "auth-service", domainId: 1, status: "ACTIVE" },
-    { id: 3, name: "billing-service", domainId: 2, status: "ACTIVE" },
+    { id: 1, name: "api-gateway", domainId: 1, status: "ACTIVE", type: null, tier: null, description: null, onCallContact: null, repoUrl: null },
+    { id: 2, name: "auth-service", domainId: 1, status: "ACTIVE", type: null, tier: null, description: null, onCallContact: null, repoUrl: null },
+    { id: 3, name: "billing-service", domainId: 2, status: "ACTIVE", type: null, tier: null, description: null, onCallContact: null, repoUrl: null },
   ],
   edges: [
     { id: 1, sourceId: 1, targetId: 3 },

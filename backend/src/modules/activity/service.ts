@@ -57,6 +57,12 @@ export async function listActivity(workspaceId: number, query: ListActivityQuery
   const where: Prisma.ActivityLogWhereInput = {
     workspaceId,
     ...(query.before !== undefined ? { id: { lt: query.before } } : {}),
+    // M14: optional, backward-compatible filter -- the service detail
+    // drawer asks for one service's own history instead of fetching the
+    // whole workspace feed and filtering client-side, which would defeat
+    // the point of this endpoint's own cursor pagination (decision B18/A7).
+    ...(query.entityType !== undefined ? { entityType: query.entityType } : {}),
+    ...(query.entityId !== undefined ? { entityId: query.entityId } : {}),
   };
 
   const rows = await prisma.activityLog.findMany({

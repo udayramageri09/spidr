@@ -85,6 +85,37 @@ describe("GET /api/workspaces/:id/activity -- content", () => {
     expect(res.body.data.entries.every((e: { actorName: string }) => e.actorName === leadA?.name)).toBe(true);
   });
 
+  it("filters to one entity's own history with entityType/entityId (M14: the service detail drawer)", async () => {
+    const fixture: AuthzFixture = await buildAuthzFixture();
+
+    const serviceRes = await request(app)
+      .post("/api/services")
+      .set("Authorization", `Bearer ${fixture.leadA.token}`)
+      .send({ domainId: fixture.domainA.id, name: "watched-service" });
+    const serviceId = serviceRes.body.data.id;
+
+    await request(app)
+      .patch(`/api/services/${serviceId}`)
+      .set("Authorization", `Bearer ${fixture.leadA.token}`)
+      .send({ tier: "HIGH" });
+
+    // Noise: a second service's own activity must not leak into the filtered result.
+    await request(app)
+      .post("/api/services")
+      .set("Authorization", `Bearer ${fixture.leadA.token}`)
+      .send({ domainId: fixture.domainA.id, name: "other-service" });
+
+    const res = await request(app)
+      .get(`/api/workspaces/${fixture.workspace.id}/activity`)
+      .query({ entityType: "SERVICE", entityId: serviceId })
+      .set("Authorization", `Bearer ${fixture.leadA.token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.entries).toHaveLength(2);
+    expect(res.body.data.entries.every((e: { entityId: number }) => e.entityId === serviceId)).toBe(true);
+    expect(res.body.data.entries.map((e: { action: string }) => e.action)).toEqual(["UPDATED", "CREATED"]);
+  });
+
   it("paginates with `limit`/`before`, newest first, no gaps or duplicates across pages", async () => {
     const fixture: AuthzFixture = await buildAuthzFixture();
 

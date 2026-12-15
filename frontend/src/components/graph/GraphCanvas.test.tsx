@@ -6,9 +6,9 @@ import { GraphCanvas } from "./GraphCanvas";
 import type { GraphEdge, GraphNode } from "../../types/api";
 
 const nodes: GraphNode[] = [
-  { id: 1, name: "api-gateway", domainId: 1, status: "ACTIVE" },
-  { id: 2, name: "auth-service", domainId: 1, status: "ACTIVE" },
-  { id: 3, name: "billing-service", domainId: 2, status: "INACTIVE" },
+  { id: 1, name: "api-gateway", domainId: 1, status: "ACTIVE", type: null, tier: null, description: null, onCallContact: null, repoUrl: null },
+  { id: 2, name: "auth-service", domainId: 1, status: "ACTIVE", type: null, tier: null, description: null, onCallContact: null, repoUrl: null },
+  { id: 3, name: "billing-service", domainId: 2, status: "INACTIVE", type: null, tier: null, description: null, onCallContact: null, repoUrl: null },
 ];
 
 const edges: GraphEdge[] = [
@@ -58,8 +58,10 @@ describe("buildFlowGraph", () => {
 
   it("colors the root red, shades affected nodes by hopDepth, and dims everything else", () => {
     const { flowNodes } = buildFlowGraph(nodes, edges, {
-      rootServiceId: 3, // billing-service
-      affected: [{ id: 1, hopDepth: 1 }], // api-gateway, 1 hop from billing-service
+      impact: {
+        rootServiceId: 3, // billing-service
+        affected: [{ id: 1, hopDepth: 1 }], // api-gateway, 1 hop from billing-service
+      },
     });
     const byId = new Map(flowNodes.map((n) => [n.id, n.style as { background: string }]));
 
@@ -70,11 +72,13 @@ describe("buildFlowGraph", () => {
 
   it("fades hop-2+ nodes to a lighter shade than hop 1", () => {
     const { flowNodes } = buildFlowGraph(nodes, edges, {
-      rootServiceId: 3,
-      affected: [
-        { id: 1, hopDepth: 1 },
-        { id: 2, hopDepth: 2 },
-      ],
+      impact: {
+        rootServiceId: 3,
+        affected: [
+          { id: 1, hopDepth: 1 },
+          { id: 2, hopDepth: 2 },
+        ],
+      },
     });
     const byId = new Map(flowNodes.map((n) => [n.id, n.style as { background: string }]));
     expect(byId.get(String(1))?.background).not.toBe(byId.get(String(2))?.background);

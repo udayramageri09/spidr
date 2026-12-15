@@ -263,6 +263,33 @@ describe("GET /api/workspaces/:id/analysis/health", () => {
       .set("Authorization", `Bearer ${fixture.outsider.token}`);
     expect(res.status).toBe(404);
   });
+
+  it("flags a CRITICAL/HIGH tier service with no on-call contact, but not one that has one", async () => {
+    const fixture = await buildAuthzFixture();
+    const uncovered = await prisma.service.create({
+      data: { workspaceId: fixture.workspace.id, domainId: fixture.domainA.id, name: "Uncovered", tier: "CRITICAL" },
+    });
+    await prisma.service.create({
+      data: {
+        workspaceId: fixture.workspace.id,
+        domainId: fixture.domainA.id,
+        name: "Covered",
+        tier: "HIGH",
+        onCallContact: "oncall@example.com",
+      },
+    });
+    // A LOW-tier service with no contact is not a gap -- only CRITICAL/HIGH count.
+    await prisma.service.create({
+      data: { workspaceId: fixture.workspace.id, domainId: fixture.domainA.id, name: "LowTier", tier: "LOW" },
+    });
+
+    const res = await request(app)
+      .get(`/api/workspaces/${fixture.workspace.id}/analysis/health`)
+      .set("Authorization", `Bearer ${fixture.owner.token}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.ownershipGaps).toEqual([{ serviceId: uncovered.id, serviceName: "Uncovered", tier: "CRITICAL" }]);
+  });
 });
 
 describe("GET /api/workspaces/:id/analysis/health/export", () => {
@@ -275,6 +302,7 @@ describe("GET /api/workspaces/:id/analysis/health/export", () => {
     expect(res.headers["content-type"]).toContain("text/markdown");
     expect(res.text).toContain("# Workspace Health Report");
     expect(res.text).toContain("## Cycles");
+    expect(res.text).toContain("## Ownership Gaps");
   });
 
   it("csv export has a header row", async () => {
@@ -284,7 +312,7 @@ describe("GET /api/workspaces/:id/analysis/health/export", () => {
       .set("Authorization", `Bearer ${fixture.owner.token}`);
     expect(res.status).toBe(200);
     expect(res.headers["content-type"]).toContain("text/csv");
-    expect(res.text.split("\n")[0]).toBe("serviceId,serviceName,blastRadiusSize,riskScore,tierWeight");
+    expect(res.text.split("\n")[0]).toBe("serviceId,serviceName,blastRadiusSize,riskScore,tierWeight,ownershipGap");
   });
 });
 

@@ -19,6 +19,7 @@ export interface HealthReportResult {
   longestChain: { chain: Array<Array<{ id: number; name: string }>>; length: number; totalServiceCount: number };
   criticalityRanking: Array<{ serviceId: number; serviceName: string; blastRadiusSize: number }>;
   riskRanking: Array<{ serviceId: number; serviceName: string; blastRadiusSize: number; tierWeight: number; riskScore: number }>;
+  ownershipGaps: Array<{ serviceId: number; serviceName: string; tier: "CRITICAL" | "HIGH" }>;
   recommendations: Recommendation[];
 }
 
@@ -57,6 +58,16 @@ export async function generateHealthReport(workspaceId: number): Promise<HealthR
     tierWeight: r.tierWeight,
     riskScore: r.riskScore,
   }));
+
+  // M14: a service that is CRITICAL or HIGH tier but has no on-call contact
+  // on file -- "if this breaks, who do we call?" has no answer. This is a
+  // plain business-rule filter over metadata (M12/decision B17), not a
+  // graph fact, which is why it lives here rather than in graph/. Domains
+  // always have a mandatory lead (Domain.leadUserId is non-nullable), so
+  // there is no domain-level ownership gap to find.
+  const ownershipGaps = graph.services
+    .filter((s) => (s.tier === "CRITICAL" || s.tier === "HIGH") && !s.onCallContact)
+    .map((s) => ({ serviceId: s.id, serviceName: s.name, tier: s.tier as "CRITICAL" | "HIGH" }));
 
   const recommendations: Recommendation[] = [];
 
@@ -110,6 +121,7 @@ export async function generateHealthReport(workspaceId: number): Promise<HealthR
     longestChain,
     criticalityRanking,
     riskRanking,
+    ownershipGaps,
     recommendations,
   };
 }

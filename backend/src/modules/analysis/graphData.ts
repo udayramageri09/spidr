@@ -7,6 +7,7 @@ export interface WorkspaceServiceInfo {
   domainId: number;
   type: string | null;
   tier: string | null;
+  onCallContact: string | null;
 }
 
 export interface WorkspaceDomainInfo {
@@ -33,7 +34,7 @@ export async function loadWorkspaceGraph(workspaceId: number): Promise<Workspace
   const [services, domains, dependencies] = await Promise.all([
     prisma.service.findMany({
       where: { workspaceId },
-      select: { id: true, name: true, domainId: true, type: true, tier: true },
+      select: { id: true, name: true, domainId: true, type: true, tier: true, onCallContact: true },
     }),
     prisma.domain.findMany({ where: { workspaceId }, select: { id: true, name: true, leadUserId: true } }),
     prisma.dependency.findMany({ where: { workspaceId }, select: { sourceId: true, targetId: true }, orderBy: { id: "asc" } }),

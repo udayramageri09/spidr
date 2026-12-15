@@ -9,8 +9,8 @@ const domains: DomainsListResponse = {
 };
 
 const nodes: GraphNode[] = [
-  { id: 100, name: "payments-api", domainId: 1, status: "ACTIVE" },
-  { id: 200, name: "shipping-api", domainId: 2, status: "ACTIVE" },
+  { id: 100, name: "payments-api", domainId: 1, status: "ACTIVE", type: null, tier: null, description: null, onCallContact: null, repoUrl: null },
+  { id: 200, name: "shipping-api", domainId: 2, status: "ACTIVE", type: null, tier: null, description: null, onCallContact: null, repoUrl: null },
 ];
 
 function renderPanel(roles: WorkspaceRole[]) {

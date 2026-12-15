@@ -127,6 +127,14 @@ export function healthReportToMarkdown(result: HealthReportResult): string {
   }
   lines.push("");
 
+  lines.push("## Ownership Gaps");
+  if (result.ownershipGaps.length > 0) {
+    for (const g of result.ownershipGaps) lines.push(`- ${g.serviceName} (${g.tier}): no on-call contact on file.`);
+  } else {
+    lines.push("- No CRITICAL or HIGH tier services are missing an on-call contact.");
+  }
+  lines.push("");
+
   lines.push("## Remediation Checklist");
   for (const rec of result.recommendations) lines.push(`- [ ] (Immediate) ${rec.immediateMitigation}`);
   for (const rec of result.recommendations) lines.push(`- [ ] (Permanent) ${rec.permanentFix}`);
@@ -138,11 +146,14 @@ export function healthReportToMarkdown(result: HealthReportResult): string {
 }
 
 export function healthReportToCsv(result: HealthReportResult): string {
-  const header = "serviceId,serviceName,blastRadiusSize,riskScore,tierWeight";
-  const rowByService = new Map<number, { serviceName: string; blastRadiusSize: number; riskScore: number | ""; tierWeight: number | "" }>();
+  const header = "serviceId,serviceName,blastRadiusSize,riskScore,tierWeight,ownershipGap";
+  const rowByService = new Map<
+    number,
+    { serviceName: string; blastRadiusSize: number | ""; riskScore: number | ""; tierWeight: number | ""; ownershipGap: boolean }
+  >();
 
   for (const c of result.criticalityRanking) {
-    rowByService.set(c.serviceId, { serviceName: c.serviceName, blastRadiusSize: c.blastRadiusSize, riskScore: "", tierWeight: "" });
+    rowByService.set(c.serviceId, { serviceName: c.serviceName, blastRadiusSize: c.blastRadiusSize, riskScore: "", tierWeight: "", ownershipGap: false });
   }
   for (const r of result.riskRanking) {
     const existing = rowByService.get(r.serviceId);
@@ -151,11 +162,25 @@ export function healthReportToCsv(result: HealthReportResult): string {
       blastRadiusSize: existing?.blastRadiusSize ?? r.blastRadiusSize,
       riskScore: r.riskScore,
       tierWeight: r.tierWeight,
+      ownershipGap: existing?.ownershipGap ?? false,
+    });
+  }
+  // A service missing an on-call contact may not be ranked in either top-N
+  // list above (e.g. an isolated CRITICAL service with zero blast radius) --
+  // still gets its own row so the gap isn't silently dropped from the export.
+  for (const g of result.ownershipGaps) {
+    const existing = rowByService.get(g.serviceId);
+    rowByService.set(g.serviceId, {
+      serviceName: g.serviceName,
+      blastRadiusSize: existing?.blastRadiusSize ?? "",
+      riskScore: existing?.riskScore ?? "",
+      tierWeight: existing?.tierWeight ?? "",
+      ownershipGap: true,
     });
   }
 
   const rows = [...rowByService.entries()].map(
-    ([id, row]) => `${id},${csvEscape(row.serviceName)},${row.blastRadiusSize},${row.riskScore},${row.tierWeight}`,
+    ([id, row]) => `${id},${csvEscape(row.serviceName)},${row.blastRadiusSize},${row.riskScore},${row.tierWeight},${row.ownershipGap}`,
   );
   return [header, ...rows].join("\n");
 }
