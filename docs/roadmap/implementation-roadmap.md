@@ -272,9 +272,15 @@ Each milestone follows CLAUDE.md §14 (Phase 3/4/5 structure) and §16-17 (hands
 
 ---
 
-## M13 — Reserved (scope not yet defined)
+## M13 — Analysis Engine: Multi-Source Impact, Root-Cause Inference, Cycles, Risk, What-If, Reports
 
-**Status: NOT STARTED, scope TBD.** Added as a placeholder alongside M12/M14 per the owner's 2026-12-05 instruction, which named a three-milestone range but scoped only M12 in detail (decision log B21). Do not infer or build toward any particular feature set for this milestone until the owner defines one.
+**Status: DONE, 2026-12-15.** Scope defined and delivered in one change, full detail in `docs/IMPLEMENTATION_TRACKER.md`'s M13 row and `docs/architecture/10-analysis-spec.md`.
+
+**What was built**: `graph/` gained multi-source blast radius, root-cause inference (a lexicographically-ranked hypothesis, not a single score), Tarjan SCC + condensation + longest-chain, criticality/risk ranking, a forward-direction path finder, and an undirected bounded neighborhood for focus mode — all pure, all test-first against exact worked examples. A new `backend/src/recommendations/` module turns a finding (one of five kinds) plus a service's type/tier into a mitigation/fix/verification/priority/reason. `backend/src/modules/analysis/` wires all of it into six read-only endpoints (incident analysis, health report, what-if simulation, change-safety check, path finder, focus subgraph) plus markdown/CSV/JSON report exports for the incident and health reports.
+
+**Tests and acceptance criteria**: 7 new `graph/` unit test files (every `10-analysis-spec.md` worked example, exact output), a `recommendations/` unit test file (every finding kind, the hard "likely"/no-logs-or-metrics wording requirement), 19 new integration tests (every endpoint, authorization, a real root-cause-to-ActivityLog-evidence flow, export format switching), and one performance sanity test against a synthetic ~1,000-service/2,000-dependency graph (measured: 248ms health report, 226ms incident analysis — not assumed, not optimized without evidence). All quality gates green both packages.
+
+**Concepts learned**: multi-source BFS and its queue-order tie-break; ranking under uncertainty by comparing independently-meaningful numbers lexicographically instead of one opaque score; Tarjan's SCC algorithm and why collapsing cycles to points makes "longest path" well-defined; a two-factor (size × business-weight) risk model; simulating hypothetical graph edits entirely in memory with zero database writes. Full explanation in `docs/learning/14-analysis-engine.md`.
 
 ---
 
