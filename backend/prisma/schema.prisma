@@ -50,6 +50,8 @@ enum ActivityAction {
 enum ActivityEntityType {
   SERVICE
   DEPENDENCY
+  DOMAIN
+  WORKSPACE_MEMBER
 }
 
 model User {

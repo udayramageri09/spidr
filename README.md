@@ -19,8 +19,9 @@ SPIDR is an independent redevelopment, not a fork: every file was reviewed again
 ## What SPIDR does
 
 - **Try it with zero setup** — a public landing page with a one-click "Try the demo" button provisions a disposable, pre-populated workspace (a real e-commerce or ride-hailing-style graph, cycle and single-point-of-failure included) for 2 hours, no registration required.
-- **Workspaces** — personal or team, with role-based membership (owner, domain lead, developer) and invite codes for both joining a workspace and becoming a domain's lead.
-- **Domains and services** — organize services into domains, each with its own lead; track service metadata (type, tier, on-call contact, description, repo URL) and status.
+- **Workspaces** — personal or team, with role-based membership (owner, domain lead, developer) and invite codes for both joining a workspace and becoming a domain's lead. A developer can leave a team workspace themselves; an owner must delete it instead, and a domain lead must hand off their domain first.
+- **Domains and services** — organize services into domains, each with its own lead; hand a domain's lead role to another current workspace member at any time; track service metadata (type, tier, on-call contact, description, repo URL) and status.
+- **Account settings** — change your own password at any time; it's verified against your current one, and every other signed-in session is immediately signed out.
 - **Dependency graph** — draw directed edges between services (`A → B` means *A depends on B*) and view the whole workspace as an interactive, auto-laid-out graph (React Flow + Dagre), tinted by domain, with focus mode and a path finder.
 - **Blast-radius analysis** — pick a service and ask "what's impacted if this fails?" SPIDR does a reverse-BFS over the dependency graph from the failing service, returning every transitively-affected service with its hop depth, the exact paths that connect it, and a severity rating (LOW/MEDIUM/HIGH/CRITICAL) based on how much of the workspace is affected.
 - **Incident mode** — select one or more services that are *actually* failing right now, and SPIDR animates the blast radius spreading hop-by-hop, ranks the most likely root cause with a confidence level and its supporting evidence (explicitly hedged when the signal is ambiguous), lists who to notify, and gives you a downloadable incident report (Markdown/JSON/CSV/PDF) with a ready-made remediation checklist.
@@ -129,7 +130,7 @@ CI (`.github/workflows/ci.yml`) runs the same gates — install, lint, typecheck
 
 ## Status
 
-All 15 planned milestones (M0–M14) are complete — see `docs/IMPLEMENTATION_TRACKER.md` for the full per-milestone breakdown (what was built, what was tested, and what each milestone's gates actually reported).
+All 16 planned milestones (M0–M15) are complete — see `docs/IMPLEMENTATION_TRACKER.md` for the full per-milestone breakdown (what was built, what was tested, and what each milestone's gates actually reported).
 
 **Known issues**, carried forward and tracked in the tracker:
 

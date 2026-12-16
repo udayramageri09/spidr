@@ -17,6 +17,18 @@ export const loginLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+// B7: "the same rate limit as login" means the same threshold, not literally
+// sharing loginLimiter's own counter -- every limiter in this file is its
+// own instance (even registerLimiter/loginLimiter, which differ only in
+// `limit`), so a login attempt and a password-change attempt never draw
+// down the same budget for one caller.
+export const changePasswordLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 // The invite-code redemption endpoint -- defense in depth against brute-forcing
 // a code, alongside the codes' own high entropy (06-security-architecture.md §3/§5).
 export const joinLimiter = rateLimit({

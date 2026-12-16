@@ -3,6 +3,7 @@ import { LandingPage } from "./pages/LandingPage";
 import { LoginPage } from "./pages/LoginPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { DashboardPage } from "./pages/DashboardPage";
+import { AccountSettingsPage } from "./pages/AccountSettingsPage";
 import { WorkspacePage } from "./pages/WorkspacePage";
 import { IncidentPage } from "./pages/IncidentPage";
 import { IncidentPrintView } from "./pages/IncidentPrintView";
@@ -31,6 +32,14 @@ function App() {
         element={
           <ProtectedRoute>
             <DashboardPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/account"
+        element={
+          <ProtectedRoute>
+            <AccountSettingsPage />
           </ProtectedRoute>
         }
       />

@@ -16,3 +16,8 @@ export const listDomainsQuerySchema = z.object({
   workspaceId: z.coerce.number().int().positive(),
 });
 export type ListDomainsQuery = z.infer<typeof listDomainsQuerySchema>;
+
+export const changeDomainLeadSchema = z.object({
+  userId: z.number().int().positive(),
+});
+export type ChangeDomainLeadInput = z.infer<typeof changeDomainLeadSchema>;

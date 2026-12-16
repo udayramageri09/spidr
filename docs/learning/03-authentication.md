@@ -64,6 +64,6 @@ All 14 unit + 12 integration tests pass. Full gate sequence run and confirmed gr
 
 ## Known limitations / deferred items
 
-- `PATCH /api/auth/password` (decision log B7) was not built — it's explicitly marked "in scope if time allows" and M2's core scope didn't require it; the token-revocation mechanism it would use is already proven correct by `auth.tokenRevocation.test.ts`'s direct-database-bump approach.
+- `PATCH /api/auth/password` (decision log B7) was not built in M2 — it was explicitly marked "in scope if time allows" and M2's core scope didn't require it. **Built in M15** (decision log B28): see `docs/learning/16-password-change-and-workspace-lifecycle.md`. It reuses exactly the revocation mechanism this note describes, bumping `tokenVersion` in the same `prisma.user.update` call that writes the new password hash.
 - Rate-limit thresholds (20/15min register, 10/15min login) are the plan's starting values, not independently tuned or load-tested — `06-security-architecture.md` §5 explicitly calls the exact numbers a non-architectural, revisit-later decision.
 - `npm audit` reports 4 high-severity findings in `deepmerge-ts`/`effect`, both transitive dev-dependencies of `@prisma/config` (Prisma's own CLI tooling) — not reachable from this project's actual runtime request-handling code. Fixing them requires `prisma@7`, a breaking major-version change not undertaken mid-milestone; flagged for the owner to decide on separately.

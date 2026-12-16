@@ -21,27 +21,30 @@ function renderPanel(roles: WorkspaceRole[]) {
 // domain" with no owner override (backend/src/modules/domains/routes.ts);
 // delete allows an owner override. These assertions mirror that split.
 describe("DomainsPanel -- role-gated rendering", () => {
-  it("shows Rename, Add service, and Delete for a domain the caller leads", () => {
+  it("shows Rename, Change lead, Add service, and Delete for a domain the caller leads", () => {
     renderPanel(["LEAD"]);
     const payments = within(screen.getByRole("group", { name: "Actions for domain Payments" }));
     expect(payments.getByLabelText("Rename domain Payments")).toBeInTheDocument();
+    expect(payments.getByLabelText("Change lead of domain Payments")).toBeInTheDocument();
     expect(payments.getByLabelText("Add service to domain Payments")).toBeInTheDocument();
     expect(payments.getByLabelText("Delete domain Payments")).toBeInTheDocument();
   });
 
-  it("hides Rename, Add service, and Delete for a domain the caller does not lead and does not own", () => {
+  it("hides Rename, Change lead, Add service, and Delete for a domain the caller does not lead and does not own", () => {
     renderPanel(["LEAD"]);
     const shipping = within(screen.getByRole("group", { name: "Actions for domain Shipping" }));
     expect(shipping.queryByLabelText("Rename domain Shipping")).not.toBeInTheDocument();
+    expect(shipping.queryByLabelText("Change lead of domain Shipping")).not.toBeInTheDocument();
     expect(shipping.queryByLabelText("Add service to domain Shipping")).not.toBeInTheDocument();
     expect(shipping.queryByLabelText("Delete domain Shipping")).not.toBeInTheDocument();
   });
 
-  it("shows Delete (but not Rename or Add service) on another lead's domain when the caller is the workspace OWNER", () => {
+  it("shows Delete (but not Rename, Change lead, or Add service) on another lead's domain when the caller is the workspace OWNER", () => {
     renderPanel(["OWNER"]);
     const shipping = within(screen.getByRole("group", { name: "Actions for domain Shipping" }));
     expect(shipping.getByLabelText("Delete domain Shipping")).toBeInTheDocument();
     expect(shipping.queryByLabelText("Rename domain Shipping")).not.toBeInTheDocument();
+    expect(shipping.queryByLabelText("Change lead of domain Shipping")).not.toBeInTheDocument();
     expect(shipping.queryByLabelText("Add service to domain Shipping")).not.toBeInTheDocument();
   });
 

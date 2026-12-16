@@ -1,5 +1,5 @@
 import client from "./client";
-import type { AuthUser, LoginResponse } from "../types/api";
+import type { AuthUser, ChangePasswordResponse, LoginResponse } from "../types/api";
 
 export interface RegisterInput {
   name: string;
@@ -19,5 +19,15 @@ export interface LoginInput {
 
 export async function login(input: LoginInput): Promise<LoginResponse> {
   const res = await client.post<{ data: LoginResponse }>("/auth/login", input);
+  return res.data.data;
+}
+
+export interface ChangePasswordInput {
+  currentPassword: string;
+  newPassword: string;
+}
+
+export async function changePassword(input: ChangePasswordInput): Promise<ChangePasswordResponse> {
+  const res = await client.patch<{ data: ChangePasswordResponse }>("/auth/password", input);
   return res.data.data;
 }

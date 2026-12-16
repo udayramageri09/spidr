@@ -21,3 +21,9 @@ export async function remove(req: Request, res: Response): Promise<void> {
   const result = await membershipService.removeMember(membershipId);
   res.status(200).json({ data: result });
 }
+
+export async function leave(req: Request, res: Response): Promise<void> {
+  const workspaceId = Number(req.params.id);
+  const result = await membershipService.leaveWorkspace(req.auth!.userId, workspaceId);
+  res.status(200).json({ data: result });
+}

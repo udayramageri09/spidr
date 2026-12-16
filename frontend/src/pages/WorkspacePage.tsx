@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Plus, FileCog, Radar, HeartPulse } from "lucide-react";
+import { Plus, FileCog, LogOut, Radar, HeartPulse } from "lucide-react";
 import {
   cloneWorkspace,
   deleteWorkspace,
@@ -9,6 +9,7 @@ import {
   renameWorkspace,
 } from "../api/workspaces";
 import { listDomains } from "../api/domains";
+import { leaveWorkspace } from "../api/membership";
 import { getApiErrorMessage } from "../lib/apiError";
 import { GraphCanvas } from "../components/graph/GraphCanvas";
 import { GraphToolsPanel } from "../components/graph/GraphToolsPanel";
@@ -36,7 +37,8 @@ type PageModal =
   | { kind: "delete" }
   | { kind: "invites" }
   | { kind: "createDependency" }
-  | { kind: "importExport" };
+  | { kind: "importExport" }
+  | { kind: "leaveWorkspace" };
 
 export function WorkspacePage() {
   const { id } = useParams<{ id: string }>();
@@ -120,6 +122,12 @@ export function WorkspacePage() {
 
   const { graph, domains } = state;
   const myDomainIds = new Set(domains.mine.map((d) => d.id));
+  // UX convenience only -- leaveWorkspace itself enforces the real rules
+  // (owner must delete instead, a domain lead must hand off first, a
+  // personal workspace can't be left at all; B6/B28). A member who also
+  // leads a domain still sees the button and gets that informative 409 if
+  // they try, rather than silently having no path to find out why.
+  const canLeaveWorkspace = graph.type === "TEAM" && graph.roles.includes("DEVELOPER") && !graph.roles.includes("OWNER");
 
   return (
     <main className="min-h-screen bg-white p-6">
@@ -147,6 +155,12 @@ export function WorkspacePage() {
               <FileCog className="h-4 w-4" aria-hidden="true" />
               Import / export
             </Button>
+            {canLeaveWorkspace && (
+              <Button variant="secondary" onClick={() => setModal({ kind: "leaveWorkspace" })}>
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+                Leave workspace
+              </Button>
+            )}
             <WorkspaceActionBar
               roles={graph.roles}
               onRename={() => setModal({ kind: "rename" })}
@@ -239,6 +253,19 @@ export function WorkspacePage() {
           onClose={() => setModal({ kind: "none" })}
           onConfirm={async () => {
             await deleteWorkspace(workspaceId);
+            navigate("/dashboard");
+          }}
+        />
+      )}
+
+      {modal.kind === "leaveWorkspace" && (
+        <ConfirmDialog
+          title="Leave workspace"
+          message={`Leave "${graph.name}"? You'll lose access until someone invites you back.`}
+          confirmLabel="Leave"
+          onClose={() => setModal({ kind: "none" })}
+          onConfirm={async () => {
+            await leaveWorkspace(workspaceId);
             navigate("/dashboard");
           }}
         />

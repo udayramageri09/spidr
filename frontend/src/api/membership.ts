@@ -17,3 +17,8 @@ export async function removeMember(membershipId: number): Promise<{ message: str
   const res = await client.delete<{ data: { message: string } }>(`/workspace-members/${membershipId}`);
   return res.data.data;
 }
+
+export async function leaveWorkspace(workspaceId: number): Promise<{ message: string }> {
+  const res = await client.post<{ data: { message: string } }>(`/workspaces/${workspaceId}/leave`);
+  return res.data.data;
+}

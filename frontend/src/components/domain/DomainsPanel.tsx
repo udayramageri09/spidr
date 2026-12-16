@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { Pencil, Plus, Trash2, Users } from "lucide-react";
+import { Crown, Pencil, Plus, Trash2, Users } from "lucide-react";
 import { Button } from "../common/Button";
 import { EmptyState } from "../common/EmptyState";
 import { ConfirmDialog } from "../common/ConfirmDialog";
 import { RenameModal } from "../common/RenameModal";
 import { CreateDomainModal } from "./CreateDomainModal";
 import { MembersModal } from "./MembersModal";
+import { ChangeLeadModal } from "./ChangeLeadModal";
 import { CreateServiceModal } from "../service/CreateServiceModal";
 import { EditServiceModal } from "../service/EditServiceModal";
 import { renameDomain, deleteDomain } from "../../api/domains";
@@ -16,6 +17,7 @@ type ModalState =
   | { kind: "none" }
   | { kind: "createDomain" }
   | { kind: "renameDomain"; domainId: number; name: string }
+  | { kind: "changeLead"; domainId: number; name: string }
   | { kind: "deleteDomain"; domainId: number; name: string }
   | { kind: "members"; domainId: number; name: string; canRemove: boolean }
   | { kind: "createService"; domainId: number; domainName: string }
@@ -62,6 +64,15 @@ function DomainRow({
               aria-label={`Rename domain ${domain.name}`}
             >
               <Pencil className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          )}
+          {isMine && (
+            <Button
+              variant="ghost"
+              onClick={() => onAction({ kind: "changeLead", domainId: domain.id, name: domain.name })}
+              aria-label={`Change lead of domain ${domain.name}`}
+            >
+              <Crown className="h-4 w-4" aria-hidden="true" />
             </Button>
           )}
           {canViewMembers && (
@@ -216,6 +227,19 @@ export function DomainsPanel({ workspaceId, roles, domains, nodes, onChanged }: 
           onClose={closeModal}
           onConfirm={async () => {
             await deleteDomain(modal.domainId);
+            closeModal();
+            onChanged();
+          }}
+        />
+      )}
+
+      {modal.kind === "changeLead" && (
+        <ChangeLeadModal
+          workspaceId={workspaceId}
+          domainId={modal.domainId}
+          domainName={modal.name}
+          onClose={closeModal}
+          onChanged={() => {
             closeModal();
             onChanged();
           }}

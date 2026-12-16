@@ -24,3 +24,20 @@ export const loginSchema = z.object({
   password: z.string().min(1, "Password is required"),
 });
 export type LoginInput = z.infer<typeof loginSchema>;
+
+// B7: newPassword enforces the same policy as registration (the asymmetry
+// comment above is about *login*, not about setting a password -- this is a
+// set-password path, same family as register). currentPassword only checks
+// presence; its correctness is verified against the stored hash in the
+// service layer, not here.
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, "Current password is required"),
+  newPassword: z
+    .string()
+    .min(10, "Password must be at least 10 characters")
+    .max(128, "Password must be at most 128 characters")
+    .regex(/[A-Z]/, "Password must contain at least one uppercase letter")
+    .regex(/[a-z]/, "Password must contain at least one lowercase letter")
+    .regex(/[0-9]/, "Password must contain at least one digit"),
+});
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;

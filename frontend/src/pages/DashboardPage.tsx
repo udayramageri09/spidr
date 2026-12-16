@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Plus, Users } from "lucide-react";
+import { Plus, Settings, Users } from "lucide-react";
 import { listMyWorkspaces } from "../api/workspaces";
 import { clearToken } from "../lib/session";
 import { getApiErrorMessage } from "../lib/apiError";
@@ -75,6 +75,12 @@ export function DashboardPage() {
               <Plus className="h-4 w-4" aria-hidden="true" />
               Create workspace
             </Button>
+            <Link to="/account">
+              <Button variant="ghost">
+                <Settings className="h-4 w-4" aria-hidden="true" />
+                Account
+              </Button>
+            </Link>
             <Button variant="ghost" onClick={handleLogout}>
               Log out
             </Button>

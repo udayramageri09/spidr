@@ -21,6 +21,12 @@ router.get(
 // only LEAD for PATCH).
 router.patch("/:id", authenticate, requireDomainLead((req) => req.params.id), controller.rename);
 
+// Change lead: lead of THIS domain, OR the workspace OWNER (decision B5,
+// widened from the decision log's original "OWNER only" -- the current lead
+// may hand the role off themselves, same alsoAllowWorkspaceRoles pairing
+// DELETE below uses for B4).
+router.patch("/:id/lead", authenticate, requireDomainLead((req) => req.params.id, ["OWNER"]), controller.changeLead);
+
 // Delete: lead of THIS domain, OR the workspace OWNER (decision B4: "the
 // OWNER can create and delete domains").
 router.delete("/:id", authenticate, requireDomainLead((req) => req.params.id, ["OWNER"]), controller.remove);

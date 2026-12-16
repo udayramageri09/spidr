@@ -19,6 +19,19 @@ workspaceScopedRoutes.get(
   controller.list,
 );
 
+// B6: self-service -- any confirmed member may call this on themselves (no
+// membership id in the body); leaveWorkspace itself enforces the
+// owner/lead-handoff/personal-workspace business rules and decides the
+// right 409 for each. requireWorkspaceRole still does the real authorization
+// work here: it's what turns a non-member's request into a 404 before the
+// service layer ever runs (decision A1).
+workspaceScopedRoutes.post(
+  "/:id/leave",
+  authenticate,
+  requireWorkspaceRole(["OWNER", "LEAD", "DEVELOPER"], (req) => req.params.id),
+  controller.leave,
+);
+
 // Mounted at /api/workspace-members -- a different resource root, since the
 // surrogate id here is a WorkspaceMember's own id, not a workspace's.
 export const memberRoutes = Router();

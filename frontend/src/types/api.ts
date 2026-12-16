@@ -17,6 +17,11 @@ export interface LoginResponse {
   expiresAt: string;
 }
 
+// B7: PATCH /api/auth/password returns the same shape as login -- a fresh
+// token, since the caller's own session must stay signed in through the
+// tokenVersion bump.
+export type ChangePasswordResponse = LoginResponse;
+
 export type WorkspaceType = "TEAM" | "PERSONAL";
 
 export interface WorkspaceSummary {
@@ -96,6 +101,13 @@ export interface CreateDomainResponse {
   id: number;
   name: string;
   developerInviteCode?: string;
+}
+
+// B5
+export interface ChangeDomainLeadResponse {
+  id: number;
+  name: string;
+  leadUserId: number;
 }
 
 export interface ServiceSummary {

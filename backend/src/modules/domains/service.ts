@@ -1,10 +1,11 @@
 import prisma from "../../config/prisma";
-import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError } from "../../errors/AppError";
+import { ConflictError, ForbiddenError, NotFoundError, UnauthorizedError, ValidationError } from "../../errors/AppError";
 import { getWorkspaceRoles } from "../../authz/getWorkspaceRoles";
 import { rolesSatisfy } from "../../authz/requireRole";
 import { createInvite, findValidInvite } from "../invites/service";
+import { recordActivity } from "../activity/service";
 import { isForeignKeyConstraintViolation, isUniqueConstraintViolation } from "../../utils/prismaErrors";
-import type { CreateDomainInput, RenameDomainInput } from "./validators";
+import type { ChangeDomainLeadInput, CreateDomainInput, RenameDomainInput } from "./validators";
 
 export async function createDomain(
   callerId: number,
@@ -99,6 +100,54 @@ export async function renameDomain(domainId: number, input: RenameDomainInput): 
     }
     throw err;
   }
+}
+
+// B5, widened from the decision log's original "OWNER only" to "the current
+// lead or the OWNER" -- the route's `requireDomainLead(resolver, ["OWNER"])`
+// gate already enforces that pairing (the same one DELETE /domains/:id
+// uses for decision B4), so changing *who* may hand off the lead role is a
+// one-line route change, not new authorization logic. Recorded as a
+// deviation in the decision log, not silently done.
+export async function changeDomainLead(
+  callerId: number,
+  domainId: number,
+  input: ChangeDomainLeadInput,
+): Promise<{ id: number; name: string; leadUserId: number }> {
+  const domain = await prisma.domain.findUnique({ where: { id: domainId } });
+  if (!domain) {
+    // Defensive -- requireDomainLead already confirmed this domain exists.
+    throw new NotFoundError();
+  }
+
+  if (input.userId === domain.leadUserId) {
+    // Same instinct as the self-dependency/duplicate-dependency rejections in
+    // dependencies/service.ts: the requested end state already holds, which
+    // is a conflict with the current state, not a malformed request.
+    throw new ConflictError("This user is already the lead of this domain");
+  }
+
+  // "Current workspace member" reuses getWorkspaceRoles rather than checking
+  // WorkspaceMember directly -- the OWNER and any other domain's LEAD are
+  // just as much "a member of this workspace" as a WorkspaceMember row
+  // holder (decision B1: LEAD never gets one), and all three are legitimate
+  // targets to hand a domain's lead role to.
+  const newLeadRoles = await getWorkspaceRoles(input.userId, domain.workspaceId);
+  if (newLeadRoles.length === 0) {
+    throw new ValidationError("The new lead must be a current member of this workspace");
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const updated = await tx.domain.update({ where: { id: domainId }, data: { leadUserId: input.userId } });
+    await recordActivity(tx, {
+      workspaceId: domain.workspaceId,
+      actorId: callerId,
+      action: "UPDATED",
+      entityType: "DOMAIN",
+      entityId: domain.id,
+      entityName: domain.name,
+    });
+    return { id: updated.id, name: updated.name, leadUserId: updated.leadUserId };
+  });
 }
 
 export async function deleteDomain(domainId: number): Promise<{ message: string }> {

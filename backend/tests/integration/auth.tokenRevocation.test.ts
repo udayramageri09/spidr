@@ -13,10 +13,11 @@ afterEach(async () => {
 });
 
 // Named regression test for decision log A4: a token issued before a tokenVersion
-// bump must be rejected after the bump. No password-change endpoint exists yet
-// (B7, deferred), so the bump is simulated directly against the database -- this
-// still proves authenticate.ts checks the live DB value, not just the token's
-// own signature.
+// bump must be rejected after the bump. The bump is simulated directly against
+// the database (rather than through PATCH /api/auth/password, M15's B7) so this
+// test proves authenticate.ts checks the live DB value on its own, independent
+// of any one caller of the increment -- auth.changePassword.test.ts is the
+// regression test for that specific endpoint's own use of the same mechanism.
 describe("tokenVersion revocation", () => {
   it("rejects a token that was valid before the user's tokenVersion was bumped", async () => {
     const email = "revoke@example.com";

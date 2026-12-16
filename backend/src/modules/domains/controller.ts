@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 import * as domainService from "./service";
-import { createDomainSchema, listDomainsQuerySchema, renameDomainSchema } from "./validators";
+import { changeDomainLeadSchema, createDomainSchema, listDomainsQuerySchema, renameDomainSchema } from "./validators";
 
 export async function create(req: Request, res: Response): Promise<void> {
   const input = createDomainSchema.parse(req.body);
@@ -18,6 +18,13 @@ export async function rename(req: Request, res: Response): Promise<void> {
   const domainId = Number(req.params.id);
   const input = renameDomainSchema.parse(req.body);
   const result = await domainService.renameDomain(domainId, input);
+  res.status(200).json({ data: result });
+}
+
+export async function changeLead(req: Request, res: Response): Promise<void> {
+  const domainId = Number(req.params.id);
+  const input = changeDomainLeadSchema.parse(req.body);
+  const result = await domainService.changeDomainLead(req.auth!.userId, domainId, input);
   res.status(200).json({ data: result });
 }
 
