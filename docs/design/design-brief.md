@@ -55,6 +55,50 @@ In normal view the map is calm and colourful (domain lines). **During an inciden
 
 Rules: red and orange mean **failure and impact only** — never decoration, never a domain colour (amber `#E8A317` is far enough from Impact orange; verify contrast/colour-blind distinguishability, and always pair colour with a label or icon). All text meets WCAG AA.
 
+### Chart colours and contrast
+
+Charts (Recharts, decision B40) reuse the same tokens as everywhere else — no separate chart palette. Two different WCAG floors apply depending on whether a token is used as a **shape** (bar, area, point — 1.4.11 non-text, ≥3:1 against the page it sits on) or as **text** (tooltip value, axis label, legend label, KPI delta — ≥4.5:1). The same color can pass one and fail the other, so each is checked separately rather than assumed from the other.
+
+**As a graphical object (computed against Surface/Paper, both themes):**
+
+| Token | Light Surface | Light Paper | Dark Surface | Dark Paper |
+|---|---|---|---|---|
+| Disruption `#D3302F` | 4.96 | 4.58 | 3.23 | 3.59 |
+| Impact `#EE7A1E` | **2.82 ✗** | **2.61 ✗** | 5.68 | 6.31 |
+| Impact-soft `#F6B27C` | **1.81 ✗** | **1.67 ✗** | 8.83 | 9.83 |
+| Domain 1 `#1F6FB2` | 5.28 | 4.88 | 3.03 | 3.37 |
+| Domain 2 `#E8A317` | **2.17 ✗** | **2.00 ✗** | 7.39 | 8.22 |
+| Domain 3 `#1E9E62` | 3.43 | 3.17 | 4.67 | 5.20 |
+| Domain 4 `#7A4FB5` | 5.81 | 5.36 | **2.76 ✗** | 3.07 |
+| Domain 5 `#0F8C8C` | 4.08 | 3.76 | 3.93 | 4.37 |
+| Domain 6 `#B5527A` | 4.72 | 4.35 | 3.40 | 3.78 |
+
+Three tokens fail the 3:1 floor outright as an unbordered flat fill (Impact/Impact-soft/Domain-2 in light mode, Domain-4 in dark mode) — the same flat-fill-vs-page mistake decision B37 already found once on `Button`.
+
+**Policy:** every chart bar/area/point gets an explicit stroke/border in a color that independently clears 3:1 (the technique `StationNode.tsx` already uses for its 2px border), so the shape requirement never depends on the fill color alone. Gridlines (`--color-rule`) are exempt as pure decoration. No chart renders text directly on top of a colored fill — labels live in the axis, tooltip, or the always-present accessible data table, never inside the shape.
+
+**As text (computed the same way, status colours only — Ink/Slate already pass everywhere and aren't re-tested here):**
+
+| Token used as text | Light Surface | Light Paper | Dark Surface | Dark Paper |
+|---|---|---|---|---|
+| Disruption `#D3302F` | 4.96 | 4.58 | **3.23 ✗** | **3.59 ✗** |
+| Alert `#D3302F` light / `#E2605F` dark (B36) | 4.96 | 4.58 | 4.63 | 5.15 |
+| Impact `#EE7A1E` | **2.82 ✗** | **2.61 ✗** | 5.68 | 6.31 |
+
+Disruption clears 3:1 (fine as a bar border) but fails 4.5:1 as text on a dark background — the exact case B36 already fixed once with `--color-alert`. **Rule: any chart text in a status colour (tooltip values, axis labels, legend labels, KPI deltas) uses a token already proven to clear 4.5:1 in both themes — `--color-alert`, `--color-ink` or `--color-slate` — never a raw Impact/Domain token directly on Surface or Paper.** Where a legend needs to name a status colour, the colour appears only as a small bordered swatch (a shape, checked against the 3:1 table above) next to Ink/Slate text, never as the text colour itself.
+
+**Chart-to-token mapping:**
+
+| Chart | Where | Series colour(s) | Border/stroke |
+|---|---|---|---|
+| SPOF ranking (horizontal bar) | Health dashboard, beside the existing table | Domain 1 (neutral size metric) | darkened Domain-1 border |
+| Risk score distribution (histogram) | Health dashboard | Disruption (passes 3:1 everywhere already) | thin disruption-80%-black border, matching `StationNode`'s `root` status |
+| Blast-radius size per service (bar) | Health dashboard / Incident panel | Impact | **bordered** (disruption-coloured 2px stroke) — required in light mode |
+| What-if before/after (paired bars) | `WhatIfPanel` | neutral (before) / Disruption if worse, Domain 3 if improved (after) | disruption/domain-3 bars get the same border rule; neutral needs none |
+| Dependency depth / longest chain | Health dashboard | **Not a chart** — hand-coded step SVG, same technique as `LandingHeroMap.tsx` (it's an ordered chain, not x/y data) | — |
+
+Every chart keeps the existing table as its accessible fallback, so a colour mistake caught later is a contrast fix, never a data-access regression.
+
 ### Type
 
 - **Overpass** (open licence, self-hosted via `@fontsource-variable/overpass`), one family for everything. It descends from highway/transit signage lettering, which matches the wayfinding concept.
@@ -122,6 +166,23 @@ Left-aligned text column (max ~60ch) with the live map taking the full width ben
 - The map is always the centre; panels never cover it entirely.
 - Incident mode adds a **disruption notice bar** at the top (red left edge, plain sentence: "PaymentsDB is down. 4 services affected. Severity high."), and the drawer shows the report with downloads.
 
+### Responsive tiers (decision B40)
+
+Four tiers: **< 640px** (on-call glance, phone), **640–1024px** (`md:`), **> 1024px** (`lg:`, today's baseline layout), **1440px+** (`xl:`/`2xl:`). Only `sm:`/`lg:` exist today (24/6 uses); `md:`/`xl:`/`2xl:` are added where a real gap exists, not uniformly.
+
+| Screen | < 640px | 640–1024px (`md:`) | > 1024px (`lg:`, today) | 1440px+ (`xl:`/`2xl:`) |
+|---|---|---|---|---|
+| AppShell (rail + header) | Icon-only rail (existing), touch targets ≥44px | Rail icon+label | Rail as-is | Max-width content wrapper |
+| Landing | Single column (existing) | Hero text+map side-by-side earlier than today's `lg:` | Unchanged | `max-w-5xl` wrapper (existing) |
+| Dashboard | Workspace cards + KPI tiles stack 1-up | Workspace cards 2-up; KPI tiles 2-up | KPI tiles 4-up | Wider max-width, same proportions |
+| Map | Side panels become a bottom sheet (`Modal variant="sheet"`); canvas gets a scrollable list fallback behind a "Show graph" toggle | Side panels collapse into a drawer (`Modal variant="drawer"`, existing) | Graph + always-visible side panel (today) | Wider canvas; sticky side panel |
+| Incident | Single column: picker → graph → results | Two columns: graph left, results aside | Unchanged | Wider canvas |
+| Health dashboard | KPI tiles + tables 1-up; charts full-width below their table | SPOF/risk pair 2-up (`md:`, tightened from today's `lg:`); charts beside their table where width allows | 2-column layout, charts alongside (today) | KPI tiles 4-up |
+| Import | Form stacks full-width (existing) | Minor only | Unchanged | Unchanged |
+| Login/Register/Account | Centred single-column form (existing) | — | — | — |
+
+Screenshots extend from 375/light/dark to **375 / 768 / 1440 × light / dark** for every view.
+
 ## 5. Motion
 
 One orchestrated moment per view; everything else answers a user action.
@@ -131,6 +192,8 @@ One orchestrated moment per view; everything else answers a user action.
 - **What-if:** the blast radius visibly shrinks from before to after (morph colours back to calm, 400ms).
 - Drawers slide 200ms ease-out. No hover animations on cards, no scroll-triggered fade-ins.
 - `prefers-reduced-motion`: replace all motion with instant state changes; the landing shows the final frame.
+- **Sheet (decision B40):** the mobile bottom-sheet variant of the existing drawer slides up 200ms ease-out, the same duration and curve as the drawer it reuses — a different edge, not a different feel.
+- **Charts and KPI counters (decision B40):** chart entrance animation and KPI counter count-up use the 200–250ms "lift" duration, never a per-frame continuous animation; `usePrefersReducedMotion()` is checked from each feature's first commit (Recharts' own `isAnimationActive` defaults to on and must be wired to it explicitly, not left at the library default), and skeleton→content swaps are a single fade, not a staggered reveal.
 
 ### 5.1 Interaction vocabulary (borrowed from resourcehive.dev)
 
