@@ -1,8 +1,16 @@
-# SPIDR
+# <img src="frontend/public/spidr-mark.svg" width="28" height="28" alt="" align="center"> SPIDR
 
 **S**ervice **P**ipeline **I**nfrastructure **D**ependency and **R**isk — map your service dependencies, see the blast radius before an outage does, and find out who caused it after one starts.
 
 <!-- TODO: record and embed a short demo GIF here (landing page -> try the demo -> incident mode ripple -> health dashboard) -->
+
+### Screenshots
+
+Light and dark theme, desktop and 375px mobile — `docs/design/screenshots/` has the full set (landing, dashboard, map, incident mode, health dashboard, command palette). A few from the desktop/light pass:
+
+| Landing | Map | Incident mode |
+|---|---|---|
+| ![Landing page](docs/design/screenshots/landing-light.png) | ![Workspace map](docs/design/screenshots/map-light.png) | ![Incident mode](docs/design/screenshots/incident-dark.png) |
 
 > **AI-assisted project.** The implementation in this repository was written by Claude (Anthropic), working from an architecture and roadmap the project owner designed and approved. The owner reviewed every diff, ran the app, and made every Git commit and push. See `CLAUDE.md` §16 and `docs/architecture/08-decision-log.md` (decision A8) for how that division of labor was decided, and `docs/learning/` for the owner's own explanations of how each feature works. Nothing here claims to be hand-written code the owner typed themselves.
 
@@ -130,7 +138,7 @@ CI (`.github/workflows/ci.yml`) runs the same gates — install, lint, typecheck
 
 ## Status
 
-All 16 planned milestones (M0–M15) are complete — see `docs/IMPLEMENTATION_TRACKER.md` for the full per-milestone breakdown (what was built, what was tested, and what each milestone's gates actually reported).
+All 17 planned milestones (M0–M16) are complete — see `docs/IMPLEMENTATION_TRACKER.md` for the full per-milestone breakdown (what was built, what was tested, and what each milestone's gates actually reported).
 
 **Known issues**, carried forward and tracked in the tracker:
 
@@ -165,6 +173,7 @@ A few decisions worth a second look, each with its own learning note:
 - **PDF export is a browser feature, not new infrastructure.** A dedicated, independently-fetching print route plus `window.print()` avoids adding a headless-rendering or PDF-generation dependency for something every browser already does. [`docs/learning/15-experience-and-incident-ui.md`](docs/learning/15-experience-and-incident-ui.md).
 - **A disposable demo workspace with a deliberate cycle and a deliberate single point of failure, cleaned up lazily with no cron job.** [`docs/learning/13-foundation-milestone.md`](docs/learning/13-foundation-milestone.md).
 - **Services-as-code import never trusts its own preview.** `apply` re-validates the uploaded document from scratch against current workspace state and writes everything in one transaction — a cached "preview said valid" is never treated as authoritative. [`docs/learning/13-foundation-milestone.md`](docs/learning/13-foundation-milestone.md).
+- **One `@theme` override re-skins the whole app for a full visual redesign, with zero per-component edits.** Tailwind v4 compiles every utility to a CSS variable; overriding `slate-*`/`red-*`/`orange-*`'s *values* (once, for light and dark) re-themes every pre-existing `text-slate-900`/`bg-red-600` instance in the app at once. Computing actual WCAG contrast ratios for every token pair (rather than assuming the palette was fine) caught two real failures a visual read-through missed: white text on a button whose background flips to a light color in dark mode, and alert-red text that passes fine as a button fill but fails as small text on a dark background — both fixed with two small, fixed (non-theme-reactive) tokens. [`docs/learning/17-design-system-and-code-splitting.md`](docs/learning/17-design-system-and-code-splitting.md).
 
 ---
 

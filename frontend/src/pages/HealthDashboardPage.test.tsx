@@ -54,8 +54,8 @@ describe("HealthDashboardPage", () => {
     getHealthMock.mockResolvedValue(health);
     renderHealthDashboardPage();
 
-    await waitFor(() => expect(screen.getByText(/1 cycle\(s\) detected/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/1 cycle detected/)).toBeInTheDocument());
     expect(screen.getByText(/no on-call contact/)).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Risk ranking" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Top risks" })).toBeInTheDocument();
   });
 });

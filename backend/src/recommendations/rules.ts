@@ -1,4 +1,5 @@
 import { serviceTypeGuidance } from "./serviceTypeGuidance";
+import { countWord } from "../utils/pluralize";
 import type {
   ChangeRiskFinding,
   CyclicDependencyFinding,
@@ -55,9 +56,9 @@ function recommendSinglePointOfFailure(finding: SinglePointOfFailureFinding): Re
   return {
     priority,
     immediateMitigation: guidance.immediate,
-    permanentFix: `${guidance.permanent} Consider adding redundancy so ${finding.serviceName}'s failure no longer cascades to ${finding.blastRadiusSize} other service(s).`,
+    permanentFix: `${guidance.permanent} Consider adding redundancy so ${finding.serviceName}'s failure no longer cascades to ${countWord(finding.blastRadiusSize, "other service")}.`,
     verificationStep: `After mitigating, regenerate the health report and confirm ${finding.serviceName}'s blast radius has shrunk.`,
-    reason: `${finding.serviceName} is a single point of failure: its blast radius covers ${finding.blastRadiusSize} of ${finding.totalServices} other service(s) in this workspace.`,
+    reason: `${finding.serviceName} is a single point of failure: its blast radius covers ${finding.blastRadiusSize} of ${countWord(finding.totalServices, "other service")} in this workspace.`,
   };
 }
 

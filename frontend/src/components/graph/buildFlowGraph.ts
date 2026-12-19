@@ -1,6 +1,7 @@
 import { MarkerType, Position, type Edge, type Node } from "reactflow";
-import { layoutGraph } from "../../utils/graphLayout";
+import { layoutGraph, NODE_WIDTH, NODE_HEIGHT } from "../../utils/graphLayout";
 import { colorForDomain } from "../../utils/domainColors";
+import type { StationNodeData, StationStatus } from "./StationNode";
 import type { GraphEdge, GraphNode } from "../../types/api";
 
 export interface ImpactHighlight {
@@ -34,91 +35,62 @@ export interface BuildFlowGraphOptions {
   // dimmed, regardless of any other highlight above. `undefined` means focus
   // mode is off and nothing is dimmed.
   focusedIds?: Set<number>;
-  // When true and no impact/multiImpact/cycle/path highlight applies to a
-  // given node, tint its neutral background by its domain instead of plain
-  // white -- the "domain colours" requirement. Impact/cycle/path highlights
-  // always take precedence over a domain tint, never the reverse.
-  domainTint?: boolean;
+  // Incident mode's picker, before Run is pressed (second-pass request #2):
+  // a station the caller has marked as about to fail, drawn as a ring
+  // rather than a fill so it reads as "selected," not "already failing."
+  // Only applies when no impact/multiImpact/cycle/path highlight is active.
+  selectedIds?: Set<number>;
+  // Lets every station render as a real, keyboard-accessible control (a
+  // <button>) instead of a plain div -- omit to make stations inert, same as
+  // before this option existed. Not included in GraphCanvas's memoization
+  // dependencies: the handlers this app passes only ever use React's
+  // functional setState form, so an older closure is still correct even if
+  // this exact function reference goes stale between renders.
+  onStationActivate?: (serviceId: number) => void;
 }
 
-// Darkest (closest/most urgent) first -- hop 1 is the most severe shade,
-// each additional hop fades one step further toward the background.
-const HOP_DEPTH_COLORS = ["#ea580c", "#f97316", "#fb923c", "#fdba74", "#fed7aa"];
-
-function colorForHopDepth(hopDepth: number): string {
-  const index = Math.min(hopDepth - 1, HOP_DEPTH_COLORS.length - 1);
-  return HOP_DEPTH_COLORS[index];
+// The transit-map visual language (design-brief.md §2, second-pass request
+// #1): a station is always white-fill/ink-stroke at rest -- domain colour
+// lives on the connecting "lines" (edges) below, never on the station
+// itself. Only an active incident changes a station's fill, and only to one
+// of a few fixed states (root/hop1/hop2plus/dimmed); everything else
+// (cycle/path/neutral) keeps the white fill with a distinct stroke instead.
+function isRevealed(nodeId: number, multiImpact: MultiImpactHighlight): boolean {
+  if (multiImpact.rootIds.includes(nodeId)) return true;
+  const affected = multiImpact.affected.find((a) => a.id === nodeId);
+  if (!affected) return false;
+  return multiImpact.revealedHopDepth === undefined || affected.hopDepth <= multiImpact.revealedHopDepth;
 }
 
-interface NodeAppearance {
-  background: string;
-  color: string;
-  borderColor: string;
-  borderStyle?: "solid" | "dashed";
-  className?: string;
-}
-
-const NEUTRAL: NodeAppearance = { background: "#ffffff", color: "#0f172a", borderColor: "#cbd5e1" };
-const DIMMED: NodeAppearance = { background: "#f1f5f9", color: "#94a3b8", borderColor: "#e2e8f0" };
-
-function domainAppearance(domainId: number): NodeAppearance {
-  const { background, border } = colorForDomain(domainId);
-  return { background, color: "#0f172a", borderColor: border };
-}
-
-// The single priority chain every node's look is decided by: an active
-// incident/blast-radius highlight always wins (it's the thing the user is
-// actively investigating), then a structural cycle flag, then a path-finder
-// result, then a plain domain tint, and finally the neutral default. Focus
-// mode's dimming is applied by the caller afterward (appearanceFor doesn't
-// know about it) so it can mute *any* of the above uniformly.
-function appearanceFor(nodeId: number, domainId: number, options: BuildFlowGraphOptions): NodeAppearance {
-  const { impact, multiImpact, cycleMemberIds, pathIds, domainTint } = options;
+function stationStatusFor(nodeId: number, options: BuildFlowGraphOptions): { status: StationStatus; pulse?: boolean } {
+  const { impact, multiImpact, cycleMemberIds, pathIds } = options;
 
   if (impact) {
-    if (nodeId === impact.rootServiceId) {
-      return { background: "#dc2626", color: "#ffffff", borderColor: "#991b1b", className: "animate-pulse motion-reduce:animate-none" };
-    }
+    if (nodeId === impact.rootServiceId) return { status: "root", pulse: true };
     const affected = impact.affected.find((a) => a.id === nodeId);
-    if (affected) {
-      return { background: colorForHopDepth(affected.hopDepth), color: "#ffffff", borderColor: "#c2410c" };
-    }
-    return DIMMED;
+    if (affected) return { status: affected.hopDepth <= 1 ? "hop1" : "hop2plus" };
+    return { status: "dimmed" };
   }
 
   if (multiImpact) {
-    if (multiImpact.rootIds.includes(nodeId)) {
-      return { background: "#dc2626", color: "#ffffff", borderColor: "#991b1b", className: "animate-pulse motion-reduce:animate-none" };
-    }
+    if (multiImpact.rootIds.includes(nodeId)) return { status: "root", pulse: true };
     const affected = multiImpact.affected.find((a) => a.id === nodeId);
     if (affected) {
-      const revealed = multiImpact.revealedHopDepth === undefined || affected.hopDepth <= multiImpact.revealedHopDepth;
-      if (!revealed) {
-        return domainTint ? domainAppearance(domainId) : NEUTRAL;
-      }
-      return { background: colorForHopDepth(affected.hopDepth), color: "#ffffff", borderColor: "#c2410c" };
+      if (!isRevealed(nodeId, multiImpact)) return { status: "dimmed" };
+      return { status: affected.hopDepth <= 1 ? "hop1" : "hop2plus" };
     }
-    return domainTint ? domainAppearance(domainId) : DIMMED;
+    return { status: "dimmed" };
   }
 
-  if (cycleMemberIds?.has(nodeId)) {
-    const base = domainTint ? domainAppearance(domainId) : NEUTRAL;
-    return { ...base, borderColor: "#dc2626", borderStyle: "dashed" };
-  }
+  if (cycleMemberIds?.has(nodeId)) return { status: "cycle" };
 
   if (pathIds && pathIds.length > 0) {
-    const index = pathIds.indexOf(nodeId);
-    if (index !== -1) {
-      return { background: "#4f46e5", color: "#ffffff", borderColor: "#3730a3" };
-    }
-    return domainTint ? domainAppearance(domainId) : DIMMED;
+    return { status: pathIds.includes(nodeId) ? "path" : "dimmed" };
   }
 
-  if (domainTint) {
-    return domainAppearance(domainId);
-  }
+  if (options.selectedIds?.has(nodeId)) return { status: "selected" };
 
-  return NEUTRAL;
+  return { status: "neutral" };
 }
 
 // The real proof that the API's nodes/edges became correctly-wired React
@@ -141,80 +113,104 @@ export function buildFlowGraph(
   }));
   const positioned = layoutGraph(layoutInputNodes, layoutInputEdges);
   const positionById = new Map(positioned.map((p) => [p.id, p]));
+  const domainById = new Map(nodes.map((n) => [n.id, n.domainId]));
   const focusedIds = options.focusedIds;
 
   const flowNodes: Node[] = nodes.map((node) => {
     const pos = positionById.get(String(node.id));
     const isFocusedOut = focusedIds !== undefined && !focusedIds.has(node.id);
-    const appearance = isFocusedOut ? DIMMED : appearanceFor(node.id, node.domainId, options);
+    const { status, pulse } = isFocusedOut ? { status: "dimmed" as StationStatus, pulse: undefined } : stationStatusFor(node.id, options);
+    const data: StationNodeData = {
+      label: node.name,
+      status,
+      pulse,
+      selected: options.selectedIds?.has(node.id),
+      onActivate: options.onStationActivate ? () => options.onStationActivate!(node.id) : undefined,
+    };
     return {
       id: String(node.id),
+      type: "station",
       position: { x: pos?.x ?? 0, y: pos?.y ?? 0 },
-      data: { label: node.name },
-      className: isFocusedOut ? undefined : appearance.className,
-      style: {
-        width: pos?.width ?? 172,
-        background: appearance.background,
-        color: appearance.color,
-        border: `${appearance.borderStyle === "dashed" ? "2px dashed" : "1px solid"} ${appearance.borderColor}`,
-        transition: "background-color 300ms ease, border-color 300ms ease, color 300ms ease, opacity 300ms ease",
-      },
-      // layoutGraph lays out left-to-right (rankdir: "LR"), but React Flow's
-      // default node type defaults its handles to top/bottom -- without
-      // this, an edge between two LR-adjacent boxes has to loop around from
-      // a bottom handle to a top one instead of running straight across.
-      // Setting these two props is sufficient on their own: React Flow's
-      // built-in default node reads sourcePosition/targetPosition directly
-      // off the node object (see DefaultNode's own prop defaults), so no
-      // custom node component is needed here.
+      // Matches the size layoutGraph already assumed for this node's spacing
+      // -- gives the very first fitView (run before React Flow's own
+      // ResizeObserver measures the rendered DOM) an accurate bound right
+      // away, so it never clips the lowest station on first load.
+      width: NODE_WIDTH,
+      height: NODE_HEIGHT,
+      data,
       sourcePosition: Position.Right,
       targetPosition: Position.Left,
     };
   });
 
-  // An edge is "on" the active highlight when both endpoints are: for
-  // impact/multiImpact, both revealed and part of the same blast radius; for
-  // a cycle, both members of the same component; for a path, adjacent in the
-  // path sequence. Revealed-but-not-yet-reached edges fall back to the plain
-  // style so the ripple's staging is visible on edges too, not just nodes.
-  function edgeIsActive(sourceId: number, targetId: number): boolean {
-    const { multiImpact, cycleMemberIds, pathIds } = options;
-    if (multiImpact) {
-      const sourceRevealed = isRevealed(sourceId, multiImpact);
-      const targetRevealed = isRevealed(targetId, multiImpact);
-      return sourceRevealed && targetRevealed;
-    }
-    if (cycleMemberIds) {
-      return cycleMemberIds.has(sourceId) && cycleMemberIds.has(targetId);
-    }
-    if (pathIds && pathIds.length > 0) {
-      for (let i = 0; i < pathIds.length - 1; i += 1) {
-        if (pathIds[i] === sourceId && pathIds[i + 1] === targetId) return true;
-      }
-    }
+  // A node (or edge endpoint) is "involved" in an impact/multiImpact
+  // highlight once it's the root or a (revealed) affected service -- used to
+  // decide whether an edge sits on the active blast-radius path, the same
+  // concept `stationStatusFor` above uses per-node.
+  function isInvolved(nodeId: number): boolean {
+    const { impact, multiImpact } = options;
+    if (impact) return nodeId === impact.rootServiceId || impact.affected.some((a) => a.id === nodeId);
+    if (multiImpact) return isRevealed(nodeId, multiImpact);
     return false;
-  }
-
-  function isRevealed(nodeId: number, multiImpact: MultiImpactHighlight): boolean {
-    if (multiImpact.rootIds.includes(nodeId)) return true;
-    const affected = multiImpact.affected.find((a) => a.id === nodeId);
-    if (!affected) return false;
-    return multiImpact.revealedHopDepth === undefined || affected.hopDepth <= multiImpact.revealedHopDepth;
   }
 
   // Edges flow source -> target: an arrowhead at the target end makes the
   // dependency direction ("source depends on target") visible at a glance.
+  // Base state is always a thick line coloured by the source service's
+  // domain (design-brief.md §2's "line") -- an active incident, a cycle or a
+  // path-finder result override that with their own distinct treatment, in
+  // that priority order, the same way station fills are decided above.
   const flowEdges: Edge[] = edges.map((edge) => {
-    const isFocusedOut =
-      focusedIds !== undefined && (!focusedIds.has(edge.sourceId) || !focusedIds.has(edge.targetId));
-    const active = !isFocusedOut && edgeIsActive(edge.sourceId, edge.targetId);
+    const { sourceId, targetId } = edge;
+    const isFocusedOut = focusedIds !== undefined && (!focusedIds.has(sourceId) || !focusedIds.has(targetId));
+    // An active incident doesn't just light up the involved edges -- every
+    // *other* edge has to read as "not part of this," the same way an
+    // uninvolved station turns "dimmed" (design-brief.md §2's "all other
+    // stations desaturate"). Without this, a non-involved edge kept its full-
+    // opacity, domain-coloured "line" treatment regardless of the incident.
+    const isDimmedByIncident =
+      (options.impact !== undefined || options.multiImpact !== undefined) &&
+      !(isInvolved(sourceId) && isInvolved(targetId));
+
+    let stroke: string;
+    let strokeWidth = 3;
+    let dashed = false;
+    let animated = false;
+
+    if ((options.impact || options.multiImpact) && isInvolved(sourceId) && isInvolved(targetId)) {
+      stroke = "var(--color-disruption)";
+      strokeWidth = 4;
+      animated = true;
+    } else if (options.cycleMemberIds?.has(sourceId) && options.cycleMemberIds?.has(targetId)) {
+      stroke = "var(--color-disruption)";
+      strokeWidth = 3;
+      dashed = true;
+    } else if (options.pathIds && options.pathIds.some((id, i) => id === sourceId && options.pathIds![i + 1] === targetId)) {
+      stroke = "var(--color-ink)";
+      strokeWidth = 4;
+      animated = true;
+    } else if (isDimmedByIncident) {
+      // Same muted stroke token a "dimmed" station uses for its border
+      // (StationNode.tsx's APPEARANCE.dimmed) instead of the domain-coloured
+      // line -- only the active blast radius should read as lit up.
+      stroke = "var(--color-rule)";
+    } else {
+      stroke = colorForDomain(domainById.get(sourceId) ?? 0).line;
+    }
+
     return {
       id: String(edge.id),
-      source: String(edge.sourceId),
-      target: String(edge.targetId),
-      markerEnd: { type: MarkerType.ArrowClosed },
-      className: active ? "spidr-edge-flow" : undefined,
-      style: isFocusedOut ? { opacity: 0.25 } : undefined,
+      source: String(sourceId),
+      target: String(targetId),
+      markerEnd: { type: MarkerType.ArrowClosed, color: isFocusedOut ? undefined : stroke },
+      className: animated && !isFocusedOut ? "spidr-edge-flow" : undefined,
+      style: {
+        stroke,
+        strokeWidth,
+        strokeDasharray: dashed ? "6 4" : undefined,
+        opacity: isFocusedOut ? 0.25 : isDimmedByIncident ? 0.35 : 1,
+        transition: "stroke 300ms ease, opacity 300ms ease",
+      },
     };
   });
 

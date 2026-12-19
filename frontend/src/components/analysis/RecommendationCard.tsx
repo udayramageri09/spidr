@@ -16,7 +16,7 @@ interface RecommendationCardProps {
 // so one component renders it everywhere instead of two near-duplicates.
 export function RecommendationCard({ recommendation }: RecommendationCardProps) {
   return (
-    <li className="rounded border border-slate-200 p-3 text-sm">
+    <li className="rounded-control border border-rule p-3 text-sm">
       <div className="flex items-center gap-2">
         <span className={`rounded px-1.5 py-0.5 text-xs font-semibold ${PRIORITY_BADGE_CLASS[recommendation.priority]}`}>
           {recommendation.priority}

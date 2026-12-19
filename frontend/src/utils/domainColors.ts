@@ -1,21 +1,23 @@
 // Stable domainId -> color, for the graph's neutral-state node tint and the
-// legend (GraphLegend) that explains it. A small, deliberately restrained
-// palette (CLAUDE.md §9: "restrained color palette," not one swatch per
-// possible domain) -- domains beyond the palette's length wrap around, which
-// is an acceptable trade-off since the point is "domains are visually
-// grouped," not "every domain has a unique color forever."
-const PALETTE: Array<{ background: string; border: string; label: string }> = [
-  { background: "#eff6ff", border: "#93c5fd", label: "Blue" },
-  { background: "#f0fdf4", border: "#86efac", label: "Green" },
-  { background: "#fdf4ff", border: "#e9a3f5", label: "Purple" },
-  { background: "#fff7ed", border: "#fdba74", label: "Amber" },
-  { background: "#f0fdfa", border: "#5eead4", label: "Teal" },
-  { background: "#fef2f2", border: "#fca5a5", label: "Rose" },
+// legend (GraphLegend) that explains it. design-brief.md §3's six domain
+// "line" colours, exposed as CSS custom-property references (so a Surface
+// tint can `color-mix()` against the current theme's Surface value) -- not
+// literal hex, since buildFlowGraph writes these straight into inline
+// `style` objects where the browser resolves `var(...)` live. Domains beyond
+// the palette's length wrap around: the point is "domains are visually
+// grouped," not "every domain has a unique colour forever."
+const PALETTE: Array<{ line: string; label: string }> = [
+  { line: "var(--color-domain-1)", label: "Blue" },
+  { line: "var(--color-domain-2)", label: "Amber" },
+  { line: "var(--color-domain-3)", label: "Green" },
+  { line: "var(--color-domain-4)", label: "Purple" },
+  { line: "var(--color-domain-5)", label: "Teal" },
+  { line: "var(--color-domain-6)", label: "Rose" },
 ];
 
 export interface DomainColor {
-  background: string;
-  border: string;
+  line: string;
+  label: string;
 }
 
 export function colorForDomain(domainId: number): DomainColor {

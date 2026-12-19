@@ -24,7 +24,7 @@ test("incident mode: failing a service surfaces a likely root cause and a downlo
   await addDependency(page, "Payment", "Cache");
   await addDependency(page, "Checkout", "Payment");
 
-  await page.getByRole("button", { name: "Incident mode", exact: true }).click();
+  await page.getByRole("link", { name: "Incident", exact: true }).click();
   await expect(page).toHaveURL(/\/workspaces\/\d+\/incident$/);
 
   await page.getByRole("checkbox", { name: "Database" }).check();
@@ -35,7 +35,8 @@ test("incident mode: failing a service surfaces a likely root cause and a downlo
   await expect(analysisPanel.getByText("Database", { exact: true })).toBeVisible();
 
   const downloadPromise = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Markdown", exact: true }).click();
+  await page.getByRole("button", { name: "Download report", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Markdown", exact: true }).click();
   const download = await downloadPromise;
   const path = await download.path();
   expect(path).not.toBeNull();

@@ -24,8 +24,17 @@ export interface PositionedNode {
   height: number;
 }
 
-const NODE_WIDTH = 172;
-const NODE_HEIGHT = 48;
+// Sized for the "station" node (buildFlowGraph.ts / StationNode.tsx): a
+// circle with its label below it, not a rectangle filled edge-to-edge --
+// width is the label's budget, height covers circle + gap + label line.
+// Exported so buildFlowGraph can set these same values as each React Flow
+// node's explicit width/height (second-pass follow-up #1) -- without them,
+// React Flow only learns a custom node's real size after its own
+// ResizeObserver measures the rendered DOM, so the very first `fitView` (it
+// runs before that measurement lands) computes its bounds from a fallback
+// size instead of this one, clipping whichever station ends up lowest.
+export const NODE_WIDTH = 120;
+export const NODE_HEIGHT = 68;
 
 // "LR" (left-to-right) matches the dependency convention: source depends on
 // target, so an edge flowing left-to-right reads naturally as "this service

@@ -48,11 +48,11 @@ function DomainRow({
   onAction: (modal: ModalState) => void;
 }) {
   return (
-    <div className="rounded-lg border border-slate-200 p-4">
+    <div className="rounded-panel border border-rule p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-medium text-slate-900">
           {domain.name}
-          {isMine && <span className="ml-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">You lead this</span>}
+          {isMine && <span className="ml-2 rounded-control bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">You lead this</span>}
         </h3>
         {/* Button visibility is a UX convenience only -- the backend re-checks
             domain-lead/owner status on every one of these requests (CLAUDE.md §8/§9). */}
@@ -110,16 +110,12 @@ function DomainRow({
       ) : (
         <ul className="mt-3 space-y-1">
           {services.map((service) => (
-            <li key={service.id} className="flex items-center justify-between rounded px-2 py-1 text-sm hover:bg-slate-50">
+            <li key={service.id} className="flex items-center justify-between rounded-control px-2 py-1 text-sm hover:bg-slate-50">
               <span className="flex items-center gap-2">
                 {service.name}
-                <span
-                  className={`rounded px-1.5 py-0.5 text-xs ${
-                    service.status === "ACTIVE" ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-500"
-                  }`}
-                >
-                  {service.status === "ACTIVE" ? "Active" : "Inactive"}
-                </span>
+                {service.status !== "ACTIVE" && (
+                  <span className="rounded px-1.5 py-0.5 text-xs bg-slate-100 text-slate-500">Inactive</span>
+                )}
               </span>
               {isMine && (
                 <span className="flex items-center gap-1">

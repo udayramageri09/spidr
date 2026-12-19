@@ -46,7 +46,7 @@ export function EditServiceModal({ serviceId, initialName, initialStatus, onClos
               {...fieldProps}
               value={name}
               onChange={(event) => setName(event.target.value)}
-              className="rounded border border-slate-300 px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+              className="rounded-control border border-rule px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
               autoFocus
             />
           )}
@@ -58,7 +58,7 @@ export function EditServiceModal({ serviceId, initialName, initialStatus, onClos
               {...fieldProps}
               value={status}
               onChange={(event) => setStatus(event.target.value as ServiceStatus)}
-              className="rounded border border-slate-300 px-2 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+              className="rounded-control border border-rule px-2 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
             >
               <option value="ACTIVE">Active</option>
               <option value="INACTIVE">Inactive</option>

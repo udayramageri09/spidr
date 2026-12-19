@@ -43,7 +43,7 @@ export function CreateWorkspaceModal({ onClose, onCreated }: CreateWorkspaceModa
           <span className="font-medium text-slate-900">{created.name}</span> is ready.
         </p>
         {created.leadInviteCode && (
-          <div className="mt-3 rounded bg-slate-50 p-3">
+          <div className="mt-3 rounded-control bg-slate-50 p-3">
             <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Lead invite code</p>
             <p className="mt-1 font-mono text-sm text-slate-900">{created.leadInviteCode}</p>
             <p className="mt-2 text-xs text-slate-500">
@@ -70,7 +70,7 @@ export function CreateWorkspaceModal({ onClose, onCreated }: CreateWorkspaceModa
               {...fieldProps}
               value={name}
               onChange={(event) => setName(event.target.value)}
-              className="rounded border border-slate-300 px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+              className="rounded-control border border-rule px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
               autoFocus
             />
           )}

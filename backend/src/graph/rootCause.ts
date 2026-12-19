@@ -1,6 +1,16 @@
 import { computeBlastRadius } from "./traverse";
 import type { DependencyEdge, RootCauseCandidate, ServiceId } from "./types";
 
+// graph/ must have zero imports from outside this directory
+// (05-graph-algorithm-spec.md §2), so this evidence-text helper is local
+// rather than shared with backend/src/utils/pluralize.ts.
+function pluralize(count: number, singular: string, plural: string = `${singular}s`): string {
+  return count === 1 ? singular : plural;
+}
+function countWord(count: number, singular: string, plural?: string): string {
+  return `${count} ${pluralize(count, singular, plural)}`;
+}
+
 // Root-cause inference (10-analysis-spec.md §3): given a set of SERVICES
 // OBSERVED to be failing, rank a list of CANDIDATE origins (which may or may
 // not themselves be in the observed-failing set -- a candidate is a
@@ -64,8 +74,8 @@ export function inferRootCauses(
     const confidence = coverage === 1 && falsePositives.length === 0 ? "HIGH" : coverage >= 0.5 ? "MEDIUM" : "LOW";
 
     const evidence =
-      `Explains ${explainedCount}/${uniqueObservedFailing.length} observed failure(s) within ${depth} hop(s); ` +
-      `${unexplainedFailures.length} unexplained; ${falsePositives.length} unconfirmed/false-positive service(s) predicted.`;
+      `Explains ${explainedCount}/${uniqueObservedFailing.length} observed ${pluralize(uniqueObservedFailing.length, "failure", "failures")} within ${countWord(depth, "hop")}; ` +
+      `${unexplainedFailures.length} unexplained; ${countWord(falsePositives.length, "unconfirmed/false-positive service")} predicted.`;
 
     const candidate: RootCauseCandidate = {
       serviceId: candidateId,

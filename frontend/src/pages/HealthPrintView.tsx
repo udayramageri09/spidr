@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { getHealth } from "../api/analysis";
 import { getApiErrorMessage } from "../lib/apiError";
+import { countWord } from "../utils/pluralize";
 import type { HealthReportResult } from "../types/api";
 
 type State = { status: "loading" } | { status: "error"; message: string } | { status: "loaded"; health: HealthReportResult };
@@ -41,7 +42,8 @@ export function HealthPrintView() {
       <section className="mt-6">
         <h2 className="text-lg font-semibold">Summary</h2>
         <p className="mt-1 text-sm">
-          {health.totalServices} service(s), {health.totalDependencies} dependency edge(s), {health.cycles.length} cycle(s) detected.
+          {countWord(health.totalServices, "service")}, {countWord(health.totalDependencies, "dependency edge", "dependency edges")},{" "}
+          {countWord(health.cycles.length, "cycle")} detected.
         </p>
       </section>
 
@@ -64,7 +66,7 @@ export function HealthPrintView() {
       <section className="mt-6">
         <h2 className="text-lg font-semibold">Longest Dependency Chain</h2>
         <p className="mt-1 text-sm">
-          Length: {health.longestChain.length} component(s), {health.longestChain.totalServiceCount} service(s) total.
+          Length: {countWord(health.longestChain.length, "component")}, {countWord(health.longestChain.totalServiceCount, "service")} total.
         </p>
         {health.longestChain.chain.length > 0 && (
           <p className="mt-1 text-sm">{health.longestChain.chain.map((c) => c.map((s) => s.name).join("/")).join(" -> ")}</p>

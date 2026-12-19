@@ -1,9 +1,11 @@
 import { render, screen } from "@testing-library/react";
-import { MarkerType, Position } from "reactflow";
+import { Position } from "reactflow";
 import { describe, expect, it } from "vitest";
 import { buildFlowGraph } from "./buildFlowGraph";
 import { GraphCanvas } from "./GraphCanvas";
+import { colorForDomain } from "../../utils/domainColors";
 import type { GraphEdge, GraphNode } from "../../types/api";
+import type { StationNodeData } from "./StationNode";
 
 const nodes: GraphNode[] = [
   { id: 1, name: "api-gateway", domainId: 1, status: "ACTIVE", type: null, tier: null, description: null, onCallContact: null, repoUrl: null },
@@ -16,17 +18,22 @@ const edges: GraphEdge[] = [
   { id: 2, sourceId: 1, targetId: 3 },
 ];
 
+function dataOf(flowNodes: ReturnType<typeof buildFlowGraph>["flowNodes"], id: number): StationNodeData {
+  return flowNodes.find((n) => n.id === String(id))!.data as StationNodeData;
+}
+
 // The real proof that the fixture's nodes/edges became correctly-wired React
 // Flow data -- a pure function, no DOM, no measurement pipeline, so it's
 // reliable in a way asserting on rendered .react-flow__edge elements under
 // jsdom is not (edges only render once node/handle dimensions are measured
 // via ResizeObserver + real layout, neither of which jsdom fully provides).
 describe("buildFlowGraph", () => {
-  it("produces one flow node per graph node, at distinct positions", () => {
+  it("produces one flow node per graph node, at distinct positions, each a 'station' node", () => {
     const { flowNodes } = buildFlowGraph(nodes, edges);
     expect(flowNodes).toHaveLength(nodes.length);
     expect(flowNodes.map((n) => n.id).sort()).toEqual(["1", "2", "3"]);
-    expect(flowNodes.map((n) => (n.data as { label: string }).label).sort()).toEqual([
+    expect(flowNodes.every((n) => n.type === "station")).toBe(true);
+    expect(flowNodes.map((n) => (n.data as StationNodeData).label).sort()).toEqual([
       "api-gateway",
       "auth-service",
       "billing-service",
@@ -49,28 +56,27 @@ describe("buildFlowGraph", () => {
     }
   });
 
-  it("with no impact report, every node keeps the plain, neutral style", () => {
+  it("with no highlight active, every station is plain 'neutral' (white fill, ink stroke)", () => {
     const { flowNodes } = buildFlowGraph(nodes, edges);
     for (const node of flowNodes) {
-      expect((node.style as { background: string }).background).toBe("#ffffff");
+      expect((node.data as StationNodeData).status).toBe("neutral");
     }
   });
 
-  it("colors the root red, shades affected nodes by hopDepth, and dims everything else", () => {
+  it("colors the root station 'root', shades affected stations by hopDepth, and dims everything else", () => {
     const { flowNodes } = buildFlowGraph(nodes, edges, {
       impact: {
         rootServiceId: 3, // billing-service
         affected: [{ id: 1, hopDepth: 1 }], // api-gateway, 1 hop from billing-service
       },
     });
-    const byId = new Map(flowNodes.map((n) => [n.id, n.style as { background: string }]));
 
-    expect(byId.get("3")?.background).toBe("#dc2626"); // root
-    expect(byId.get("1")?.background).toBe("#ea580c"); // hop 1
-    expect(byId.get("2")?.background).toBe("#f1f5f9"); // unaffected, dimmed
+    expect(dataOf(flowNodes, 3).status).toBe("root"); // root
+    expect(dataOf(flowNodes, 1).status).toBe("hop1"); // hop 1
+    expect(dataOf(flowNodes, 2).status).toBe("dimmed"); // unaffected, dimmed
   });
 
-  it("fades hop-2+ nodes to a lighter shade than hop 1", () => {
+  it("gives hop-2+ stations a distinct status from hop 1", () => {
     const { flowNodes } = buildFlowGraph(nodes, edges, {
       impact: {
         rootServiceId: 3,
@@ -80,20 +86,46 @@ describe("buildFlowGraph", () => {
         ],
       },
     });
-    const byId = new Map(flowNodes.map((n) => [n.id, n.style as { background: string }]));
-    expect(byId.get(String(1))?.background).not.toBe(byId.get(String(2))?.background);
+    expect(dataOf(flowNodes, 1).status).toBe("hop1");
+    expect(dataOf(flowNodes, 2).status).toBe("hop2plus");
   });
 
-  it("produces one flow edge per graph edge, wired to the correct source/target, with an arrowhead", () => {
+  it("marks a pre-run selection with the 'selected' status, not 'root' -- it isn't a confirmed failure yet", () => {
+    const { flowNodes } = buildFlowGraph(nodes, edges, { selectedIds: new Set([3]) });
+    expect(dataOf(flowNodes, 3).status).toBe("selected");
+    expect(dataOf(flowNodes, 3).selected).toBe(true);
+    expect(dataOf(flowNodes, 1).status).toBe("neutral");
+  });
+
+  it("wires onStationActivate into each station's onActivate, scoped to that station's own id", () => {
+    const activated: number[] = [];
+    const { flowNodes } = buildFlowGraph(nodes, edges, { onStationActivate: (id) => activated.push(id) });
+    dataOf(flowNodes, 2).onActivate?.();
+    expect(activated).toEqual([2]);
+  });
+
+  it("produces one flow edge per graph edge, wired to the correct source/target", () => {
     const { flowEdges } = buildFlowGraph(nodes, edges);
     expect(flowEdges).toHaveLength(edges.length);
     expect(flowEdges.map((e) => ({ source: e.source, target: e.target })).sort((a, b) => a.source.localeCompare(b.source) || a.target.localeCompare(b.target))).toEqual([
       { source: "1", target: "2" },
       { source: "1", target: "3" },
     ]);
-    for (const edge of flowEdges) {
-      expect(edge.markerEnd).toEqual({ type: MarkerType.ArrowClosed });
-    }
+  });
+
+  it("colors a base-state edge thickly by its source service's domain -- the 'line' metaphor", () => {
+    const { flowEdges } = buildFlowGraph(nodes, edges);
+    const edgeOneToTwo = flowEdges.find((e) => e.source === "1" && e.target === "2")!;
+    expect((edgeOneToTwo.style as { stroke: string }).stroke).toBe(colorForDomain(1).line);
+    expect((edgeOneToTwo.style as { strokeWidth: number }).strokeWidth).toBeGreaterThanOrEqual(3);
+  });
+
+  it("overrides an edge's colour to disruption-red once both endpoints are involved in an active incident", () => {
+    const { flowEdges } = buildFlowGraph(nodes, edges, {
+      impact: { rootServiceId: 3, affected: [{ id: 1, hopDepth: 1 }] },
+    });
+    const activeEdge = flowEdges.find((e) => e.source === "1" && e.target === "3")!;
+    expect((activeEdge.style as { stroke: string }).stroke).toBe("var(--color-disruption)");
   });
 });
 

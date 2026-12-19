@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { Route } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { WorkspacePage } from "./WorkspacePage";
+import { renderWithProviders } from "../test/renderWithProviders";
 import type { DomainsListResponse, ImpactReport, WorkspaceGraphResponse } from "../types/api";
 
 const { getWorkspaceGraphMock, generateImpactReportMock, listDomainsMock, leaveWorkspaceMock } = vi.hoisted(() => ({
@@ -69,13 +70,12 @@ const report: ImpactReport = {
 };
 
 function renderWorkspacePage() {
-  return render(
-    <MemoryRouter initialEntries={["/workspaces/1"]}>
-      <Routes>
-        <Route path="/workspaces/:id" element={<WorkspacePage />} />
-        <Route path="/dashboard" element={<p>dashboard page</p>} />
-      </Routes>
-    </MemoryRouter>,
+  return renderWithProviders(
+    <>
+      <Route path="/workspaces/:id" element={<WorkspacePage />} />
+      <Route path="/dashboard" element={<p>dashboard page</p>} />
+    </>,
+    { path: "/workspaces/1" },
   );
 }
 

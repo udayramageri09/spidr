@@ -36,7 +36,7 @@ export function DependenciesPanel({ edges, nodes, myDomainIds, onChanged }: Depe
           return (
             <li
               key={edge.id}
-              className="flex items-center justify-between rounded border border-slate-200 px-3 py-2 text-sm"
+              className="flex items-center justify-between rounded-control border border-rule px-3 py-2 text-sm"
             >
               <span className="text-slate-700">
                 <span className="font-medium text-slate-900">{source?.name ?? `#${edge.sourceId}`}</span> depends on{" "}

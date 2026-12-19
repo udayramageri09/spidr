@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { postIncident } from "../api/analysis";
 import { getApiErrorMessage } from "../lib/apiError";
+import { countWord } from "../utils/pluralize";
 import type { IncidentAnalysisResult } from "../types/api";
 
 type State = { status: "loading" } | { status: "error"; message: string } | { status: "loaded"; result: IncidentAnalysisResult };
@@ -71,8 +72,8 @@ export function IncidentPrintView() {
       <section className="mt-6">
         <h2 className="text-lg font-semibold">Summary</h2>
         <p className="mt-1 text-sm">
-          {result.failedServices.length} service(s) reported failing: {result.failedServices.map((s) => s.name).join(", ") || "none"}.{" "}
-          {result.impact.affectedServiceCount} additional service(s) are affected.
+          {countWord(result.failedServices.length, "service")} reported failing: {result.failedServices.map((s) => s.name).join(", ") || "none"}.{" "}
+          {countWord(result.impact.affectedServiceCount, "additional service is", "additional services are")} affected.
         </p>
       </section>
 
@@ -81,7 +82,7 @@ export function IncidentPrintView() {
         {result.rootCauses.length > 0 ? (
           <div className="mt-1 text-sm">
             <p className="font-medium">
-              {result.rootCauses[0]!.serviceName} -- confidence: {result.rootCauses[0]!.confidence}
+              {result.rootCauses[0]!.serviceName} — confidence: {result.rootCauses[0]!.confidence}
             </p>
             <p>{result.rootCauses[0]!.evidence}</p>
           </div>

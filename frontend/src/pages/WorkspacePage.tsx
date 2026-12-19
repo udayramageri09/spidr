@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Plus, FileCog, LogOut, Radar, HeartPulse } from "lucide-react";
+import { Plus, LogOut } from "lucide-react";
 import {
   cloneWorkspace,
   deleteWorkspace,
@@ -11,18 +11,20 @@ import {
 import { listDomains } from "../api/domains";
 import { leaveWorkspace } from "../api/membership";
 import { getApiErrorMessage } from "../lib/apiError";
+import { useRegisterCommands, type Command } from "../lib/commandRegistry";
+import { AppShell } from "../components/layout/AppShell";
 import { GraphCanvas } from "../components/graph/GraphCanvas";
 import { GraphToolsPanel } from "../components/graph/GraphToolsPanel";
 import { ImpactPanel, type ReportState } from "../components/graph/ImpactPanel";
 import { WorkspaceActionBar } from "../components/workspace/WorkspaceActionBar";
 import { InvitesModal } from "../components/workspace/InvitesModal";
-import { ImportExportModal } from "../components/workspace/ImportExportModal";
 import { DomainsPanel } from "../components/domain/DomainsPanel";
 import { DependenciesPanel } from "../components/dependency/DependenciesPanel";
 import { CreateDependencyModal } from "../components/dependency/CreateDependencyModal";
 import { ServiceDetailDrawer } from "../components/service/ServiceDetailDrawer";
 import { RenameModal } from "../components/common/RenameModal";
 import { ConfirmDialog } from "../components/common/ConfirmDialog";
+import { Modal } from "../components/common/Modal";
 import { Button } from "../components/common/Button";
 import type { DomainsListResponse, GraphNode, WorkspaceGraphResponse } from "../types/api";
 
@@ -37,8 +39,18 @@ type PageModal =
   | { kind: "delete" }
   | { kind: "invites" }
   | { kind: "createDependency" }
-  | { kind: "importExport" }
-  | { kind: "leaveWorkspace" };
+  | { kind: "leaveWorkspace" }
+  | { kind: "services" };
+
+// Module-level, not `[]` inline below -- a literal `[]` is a *new* array
+// every render, which breaks the `commands` useMemo's referential equality
+// on every render the graph isn't loaded yet, which breaks
+// useRegisterCommands's effect dependency, which re-registers on every
+// render, which (via CommandRegistryProvider's context value changing)
+// re-renders this component again -- a real infinite effect loop, caught by
+// wiring a real CommandRegistryProvider into WorkspacePage.test.tsx
+// (renderWithProviders, second-pass request #9) for the first time.
+const EMPTY_NODES: GraphNode[] = [];
 
 export function WorkspacePage() {
   const { id } = useParams<{ id: string }>();
@@ -78,6 +90,24 @@ export function WorkspacePage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Must run before any early return below (Rules of Hooks) -- falls back
+  // to an empty command list until the graph has actually loaded.
+  const nodes = state.status === "loaded" ? state.graph.nodes : EMPTY_NODES;
+  const commands = useMemo<Command[]>(
+    () => [
+      ...nodes.map((node) => ({
+        id: `fail-${node.id}`,
+        label: `Fail ${node.name}`,
+        group: "Incident",
+        run: () => navigate(`/workspaces/${workspaceId}/incident?fail=${node.id}`),
+      })),
+      { id: "open-health", label: "Open health report", group: "Navigate", run: () => navigate(`/workspaces/${workspaceId}/health`) },
+      { id: "open-import", label: "Import services", group: "Navigate", run: () => navigate(`/workspaces/${workspaceId}/import`) },
+    ],
+    [nodes, navigate, workspaceId],
+  );
+  useRegisterCommands(commands);
+
   function handleGenerateReport(rootServiceId: number) {
     setReportState({ status: "loading" });
     generateImpactReport(workspaceId, rootServiceId)
@@ -101,19 +131,19 @@ export function WorkspacePage() {
 
   if (state.status === "loading") {
     return (
-      <main className="min-h-screen bg-white p-6">
-        <p className="text-sm text-slate-500">Loading...</p>
+      <main className="min-h-screen bg-paper p-6">
+        <p className="text-sm text-slate">Loading...</p>
       </main>
     );
   }
 
   if (state.status === "error") {
     return (
-      <main className="min-h-screen bg-white p-6">
-        <Link to="/dashboard" className="text-sm text-slate-600 underline">
+      <main className="min-h-screen bg-paper p-6">
+        <Link to="/dashboard" className="text-sm text-slate underline">
           Back to dashboard
         </Link>
-        <p role="alert" className="mt-4 text-sm text-red-600">
+        <p role="alert" className="mt-4 text-sm text-alert">
           {state.message}
         </p>
       </main>
@@ -130,30 +160,13 @@ export function WorkspacePage() {
   const canLeaveWorkspace = graph.type === "TEAM" && graph.roles.includes("DEVELOPER") && !graph.roles.includes("OWNER");
 
   return (
-    <main className="min-h-screen bg-white p-6">
-      <div className="mx-auto max-w-6xl space-y-6">
-        <Link to="/dashboard" className="text-sm text-slate-600 underline">
-          Back to dashboard
-        </Link>
-
+    <AppShell workspaceId={workspaceId}>
+      <div className="space-y-6 p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-semibold text-slate-900">{graph.name}</h1>
+          <h1 className="text-2xl font-semibold text-ink">{graph.name}</h1>
           <div className="flex flex-wrap items-center gap-2">
-            <Link to={`/workspaces/${workspaceId}/incident`}>
-              <Button variant="secondary">
-                <Radar className="h-4 w-4" aria-hidden="true" />
-                Incident mode
-              </Button>
-            </Link>
-            <Link to={`/workspaces/${workspaceId}/health`}>
-              <Button variant="secondary">
-                <HeartPulse className="h-4 w-4" aria-hidden="true" />
-                Health dashboard
-              </Button>
-            </Link>
-            <Button variant="secondary" onClick={() => setModal({ kind: "importExport" })}>
-              <FileCog className="h-4 w-4" aria-hidden="true" />
-              Import / export
+            <Button variant="secondary" onClick={() => setModal({ kind: "services" })}>
+              Services
             </Button>
             {canLeaveWorkspace && (
               <Button variant="secondary" onClick={() => setModal({ kind: "leaveWorkspace" })}>
@@ -171,30 +184,24 @@ export function WorkspacePage() {
           </div>
         </div>
 
-        {isCloning && <p className="text-sm text-slate-500">Cloning workspace...</p>}
+        {isCloning && <p className="text-sm text-slate">Cloning workspace...</p>}
         {cloneError && (
-          <p role="alert" className="text-sm text-red-600">
+          <p role="alert" className="text-sm text-alert">
             {cloneError}
           </p>
         )}
 
-        <DomainsPanel workspaceId={workspaceId} roles={graph.roles} domains={domains} nodes={graph.nodes} onChanged={reload} />
-
-        <section aria-label="Dependencies">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-slate-900">Dependencies</h2>
-            {myDomainIds.size > 0 && (
-              <Button variant="secondary" onClick={() => setModal({ kind: "createDependency" })} disabled={graph.nodes.length < 2}>
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                Add dependency
-              </Button>
-            )}
-          </div>
-          <DependenciesPanel edges={graph.edges} nodes={graph.nodes} myDomainIds={myDomainIds} onChanged={reload} />
-        </section>
-
+        {/* The Map tab's main content is the map itself (second-pass request
+            #1) -- domain/service management lives in the "Services" side
+            panel above, not inline on this page. */}
         {graph.nodes.length === 0 ? (
-          <p className="text-sm text-slate-500">Add a domain and a service to see the dependency graph.</p>
+          <p className="text-sm text-slate">
+            No services yet.{" "}
+            <button type="button" className="underline" onClick={() => setModal({ kind: "services" })}>
+              Add a domain and a service
+            </button>{" "}
+            to see the map.
+          </p>
         ) : (
           <>
             <GraphToolsPanel
@@ -209,10 +216,9 @@ export function WorkspacePage() {
                   nodes={graph.nodes}
                   edges={graph.edges}
                   domains={[...domains.mine, ...domains.others]}
-                  domainTint
                   focusedIds={focusedIds}
                   pathIds={pathIds}
-                  onNodeClick={(serviceId) => setSelectedService(graph.nodes.find((n) => n.id === serviceId) ?? null)}
+                  onStationActivate={(serviceId) => setSelectedService(graph.nodes.find((n) => n.id === serviceId) ?? null)}
                   impact={
                     reportState.status === "loaded"
                       ? { rootServiceId: reportState.report.rootService.id, affected: reportState.report.affectedServices }
@@ -273,23 +279,33 @@ export function WorkspacePage() {
 
       {modal.kind === "invites" && <InvitesModal workspaceId={workspaceId} onClose={() => setModal({ kind: "none" })} />}
 
+      {modal.kind === "services" && (
+        <Modal title="Services" onClose={() => setModal({ kind: "none" })} variant="drawer">
+          <div className="space-y-6">
+            <DomainsPanel workspaceId={workspaceId} roles={graph.roles} domains={domains} nodes={graph.nodes} onChanged={reload} />
+
+            <section aria-label="Dependencies">
+              <div className="mb-3 flex items-center justify-between">
+                <h2 className="text-lg font-semibold text-ink">Dependencies</h2>
+                {myDomainIds.size > 0 && (
+                  <Button variant="secondary" onClick={() => setModal({ kind: "createDependency" })} disabled={graph.nodes.length < 2}>
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    Add dependency
+                  </Button>
+                )}
+              </div>
+              <DependenciesPanel edges={graph.edges} nodes={graph.nodes} myDomainIds={myDomainIds} onChanged={reload} />
+            </section>
+          </div>
+        </Modal>
+      )}
+
       {modal.kind === "createDependency" && (
         <CreateDependencyModal
           workspaceId={workspaceId}
           nodes={graph.nodes}
           onClose={() => setModal({ kind: "none" })}
           onCreated={() => {
-            setModal({ kind: "none" });
-            reload();
-          }}
-        />
-      )}
-
-      {modal.kind === "importExport" && (
-        <ImportExportModal
-          workspaceId={workspaceId}
-          onClose={() => setModal({ kind: "none" })}
-          onImported={() => {
             setModal({ kind: "none" });
             reload();
           }}
@@ -304,6 +320,6 @@ export function WorkspacePage() {
           onClose={() => setSelectedService(null)}
         />
       )}
-    </main>
+    </AppShell>
   );
 }

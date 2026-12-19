@@ -27,7 +27,13 @@ try {
 
 export default defineConfig({
   testDir: "./e2e",
-  timeout: 60_000,
+  // team-lifecycle.spec.ts (two real browser contexts, two registrations, a
+  // domain, four services, three dependencies, two impact reports) passes
+  // reliably alone (consistently 25-37s) but intermittently exceeded 60s
+  // specifically when run last in the full sequential suite on this
+  // machine -- the same class of issue as the Vitest jsdom-contention
+  // flakiness fixed via testTimeout in vite.config.ts, not a logic bug.
+  timeout: 90_000,
   expect: { timeout: 10_000 },
   fullyParallel: false,
   workers: 1,

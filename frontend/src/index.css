@@ -1,5 +1,184 @@
 @import "tailwindcss";
 
+/* Design tokens -- docs/design/design-brief.md §3. One semantic palette
+   (Ink/Slate/Paper/Surface/Rule/Disruption/Impact/Impact-soft/domain lines),
+   defined once as CSS custom properties and swapped under `.dark` so almost
+   nothing downstream needs a `dark:` variant: a component written as
+   `bg-paper text-ink` is already theme-aware.
+
+   The *named* tokens (--color-paper, --color-ink, ...) are new vocabulary for
+   new/restyled markup. Tailwind's own `slate-*`/`red-*`/`orange-*` shade keys
+   used throughout the pre-existing codebase are ALSO overridden below to the
+   same brief values -- every existing `text-slate-900`, `border-slate-200`,
+   `bg-red-600` etc. is re-skinned for free, in both themes, with no per-file
+   edit required. `white`/`black` are deliberately left at Tailwind's literal
+   defaults: `text-white` on a colored button must stay legible regardless of
+   theme, which a Surface-linked override would break. Decision log B29. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* Semantic tokens */
+  --color-ink: #16202c;
+  --color-slate: #5b6878;
+  --color-paper: #f4f6f8;
+  --color-surface: #ffffff;
+  --color-rule: #dce1e7;
+  --color-disruption: #d3302f;
+  --color-impact: #ee7a1e;
+  --color-impact-soft: #f6b27c;
+  --color-domain-1: #1f6fb2;
+  --color-domain-2: #e8a317;
+  --color-domain-3: #1e9e62;
+  --color-domain-4: #7a4fb5;
+  --color-domain-5: #0f8c8c;
+  --color-domain-6: #b5527a;
+
+  /* Fixed (non-theme-reactive) brand ink -- deliberately NOT overridden under
+     `.dark` below, unlike --color-ink. A solid button fill paired with
+     `text-white` needs a background that stays dark in both themes; --color-
+     ink itself flips to a light foreground color in dark mode (so it can
+     keep serving as body text there), which would otherwise put white text
+     on a near-white button. Same reasoning as the white/black exception
+     above, just for one more role. */
+  --color-accent: #16202c;
+
+  /* Alert text -- form/inline error messages ("Name is required", a failed
+     fetch). Equal to Disruption in light mode (same red, no visible light-
+     mode change) but distinct so it can be brightened independently in dark
+     mode below: Disruption itself must stay #d3302f (so white text on a
+     danger button / the notice-bar pulse keep AA contrast), but that same
+     fixed red measures only ~3.2:1 as small text directly on a dark Surface/
+     Paper background -- under the 4.5:1 AA floor. Decision log entry. */
+  --color-alert: #d3302f;
+
+  /* Tailwind's own `slate` shades, remapped to the same semantic values so
+     every pre-existing `slate-*` utility in the codebase already matches the
+     brief without being rewritten. */
+  --color-slate-50: #f4f6f8;
+  --color-slate-100: #f4f6f8;
+  --color-slate-200: #dce1e7;
+  --color-slate-300: #dce1e7;
+  --color-slate-400: #5b6878;
+  --color-slate-500: #5b6878;
+  --color-slate-600: #5b6878;
+  --color-slate-700: #5b6878;
+  --color-slate-800: #16202c;
+  --color-slate-900: #16202c;
+
+  /* Tailwind's `red` shades -> Disruption (failure/error; the brief's own
+     colour, reused rather than parallel-classed, since "error" and
+     "disruption" are the same meaning: something failed). */
+  --color-red-400: #e2605f;
+  --color-red-500: #dc4a49;
+  --color-red-600: #d3302f;
+  --color-red-700: #b52524;
+
+  /* Tailwind's `orange` shades -> Impact (hop-depth highlighting only). */
+  --color-orange-400: #f6b27c;
+  --color-orange-500: #ee7a1e;
+  --color-orange-600: #ee7a1e;
+
+  /* Type -- brief §3 scale (rem), one family for everything. */
+  --font-sans: "Overpass Variable", ui-sans-serif, system-ui, sans-serif;
+  --text-xs: 0.8125rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.25rem;
+  --text-xl: 1.5625rem;
+  --text-2xl: 2.25rem;
+  --text-3xl: 3.25rem;
+
+  /* Shape -- radius by role, not one value everywhere. */
+  --radius-control: 6px;
+  --radius-panel: 10px;
+  --radius-pill: 999px;
+}
+
+:root {
+  color-scheme: light;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --color-ink: #e8edf2;
+  --color-slate: #8b97a6;
+  --color-paper: #121821;
+  --color-surface: #1a222d;
+  --color-rule: #2a3542;
+  /* Disruption/Impact/Impact-soft and the domain lines are unchanged in dark
+     mode per the brief (§5.1's theme-toggle row). Alert text is the one
+     exception -- brightened here so error copy still clears 4.5:1 against
+     the dark Surface/Paper backgrounds it's actually read on. */
+  --color-alert: #e2605f;
+
+  --color-slate-50: #121821;
+  --color-slate-100: #1a222d;
+  --color-slate-200: #2a3542;
+  --color-slate-300: #2a3542;
+  --color-slate-400: #8b97a6;
+  --color-slate-500: #8b97a6;
+  --color-slate-600: #8b97a6;
+  --color-slate-700: #8b97a6;
+  --color-slate-800: #e8edf2;
+  --color-slate-900: #e8edf2;
+
+  --color-red-400: #e2605f;
+  --color-red-500: #dc4a49;
+  /* Brightened (not the brief's literal #d3302f) for the same reason as
+     --color-alert above: this shade is only ever used for alert-role text
+     (role="alert" error copy) in the pre-existing codebase, never as a
+     background, so there is no button-contrast trade-off to protect here --
+     unlike --color-disruption / Button's danger variant. */
+  --color-red-600: #e2605f;
+  --color-red-700: #e2605f;
+
+  --color-orange-400: #f6b27c;
+  --color-orange-500: #ee7a1e;
+  --color-orange-600: #ee7a1e;
+}
+
+body {
+  font-variant-numeric: tabular-nums;
+}
+
+/* React Flow ships its own light-themed chrome (reactflow/dist/style.css);
+   these are the only pieces of it SPIDR actually shows (background dots,
+   the zoom/fit controls), re-themed to follow the same tokens as everything
+   else instead of staying stuck in light mode under `.dark`. */
+.dark .react-flow__background {
+  background-color: var(--color-paper);
+}
+
+.dark .react-flow__background-pattern {
+  fill: var(--color-rule);
+}
+
+.dark .react-flow__controls-button {
+  background-color: var(--color-surface);
+  border-bottom-color: var(--color-rule);
+  fill: var(--color-ink);
+}
+
+.dark .react-flow__controls-button:hover {
+  background-color: var(--color-paper);
+}
+
+.dark .react-flow__attribution {
+  background-color: color-mix(in srgb, var(--color-surface) 70%, transparent);
+  color: var(--color-slate);
+}
+
+/* Headlines: tight leading, heavy weight, slight negative tracking -- brief
+   §3's type rules, applied once here rather than per-heading className. */
+h1,
+h2,
+h3 {
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+
 /* Incident-mode "flowing" edges along a revealed impact path -- plain CSS
    (not motion-value-tracked) so it stays cheap even with 100+ edges on
    screen; React Flow only needs to add/remove this class, never re-render
@@ -17,8 +196,52 @@
   animation: spidr-edge-flow 0.6s linear infinite;
 }
 
+/* Brief §5.1 "live pulse": a soft 2s pulse for "live / active" indicators
+   (the disruption notice dot, the failed station). Distinct from Tailwind's
+   built-in `animate-pulse` (which also dims opacity sharply) -- this one
+   stays soft and never touches decorative elements. */
+@keyframes spidr-live-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(211 48 47 / 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgb(211 48 47 / 0);
+  }
+}
+
+.spidr-live-pulse {
+  animation: spidr-live-pulse 2s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+}
+
+/* Modal/drawer entrance -- brief §5's 200ms ease-out; `motion-safe:` already
+   skips this for prefers-reduced-motion, so no separate media query here. */
+@keyframes spidr-modal-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes spidr-drawer-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .spidr-edge-flow path {
+    animation: none;
+  }
+
+  .spidr-live-pulse {
     animation: none;
   }
 }

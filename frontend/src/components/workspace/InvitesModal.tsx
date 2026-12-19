@@ -22,7 +22,7 @@ function CodeRow({ label, code }: { label: string; code: string }) {
   }
 
   return (
-    <div className="rounded border border-slate-200 p-3">
+    <div className="rounded-control border border-rule p-3">
       <p className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</p>
       <div className="mt-1 flex items-center justify-between gap-2">
         <p className="font-mono text-sm text-slate-900">{code}</p>
@@ -74,7 +74,7 @@ export function InvitesModal({ workspaceId, onClose }: InvitesModalProps) {
             <CodeRow key={entry.domainId} label={`Developer code — ${entry.domainName}`} code={entry.code} />
           ))}
           {!state.view.leadInviteCode && state.view.developerInviteCodes.length === 0 && (
-            <EmptyState message="No invite codes are visible to you here -- only a workspace owner or a domain's lead can see its codes." />
+            <EmptyState message="No invite codes are visible to you here — only a workspace owner or a domain's lead can see its codes." />
           )}
         </div>
       )}

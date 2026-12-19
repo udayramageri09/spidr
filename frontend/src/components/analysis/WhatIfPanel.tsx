@@ -64,7 +64,7 @@ export function WhatIfPanel({ workspaceId, fixes }: WhatIfPanelProps) {
       )}
 
       {runState.status === "loaded" && (
-        <motion.div {...fadeInUp} className="rounded border border-slate-200 p-3">
+        <motion.div {...fadeInUp} className="rounded-control border border-rule p-3">
           <h4 className="text-sm font-semibold text-slate-900">Before / after</h4>
           <dl className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {METRIC_LABELS.map(({ key, label }) => (

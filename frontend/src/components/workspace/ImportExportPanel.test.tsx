@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { ImportExportModal } from "./ImportExportModal";
+import { ImportExportPanel } from "./ImportExportPanel";
 import type { ImportPreviewResult } from "../../types/api";
 
 const { previewImportMock, applyImportMock } = vi.hoisted(() => ({
@@ -28,21 +28,21 @@ const invalidPreview: ImportPreviewResult = {
   preview: { domains: [], services: [], dependencies: [] },
 };
 
-describe("ImportExportModal -- preview", () => {
+describe("ImportExportPanel -- preview", () => {
   it("shows a plain summary and an Apply button for a valid preview", async () => {
     previewImportMock.mockResolvedValue(validPreview);
-    render(<ImportExportModal workspaceId={1} onClose={vi.fn()} onImported={vi.fn()} />);
+    render(<ImportExportPanel workspaceId={1} onImported={vi.fn()} />);
 
     fireEvent.change(screen.getByPlaceholderText("...or paste YAML here"), { target: { value: "domains: []" } });
     fireEvent.click(screen.getByRole("button", { name: "Preview" }));
 
-    await waitFor(() => expect(screen.getByText(/Valid --/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/Valid —/)).toBeInTheDocument());
     expect(screen.getByRole("button", { name: "Apply" })).toBeInTheDocument();
   });
 
   it("shows a line-numbered error list for an invalid preview, with no Apply button", async () => {
     previewImportMock.mockResolvedValue(invalidPreview);
-    render(<ImportExportModal workspaceId={1} onClose={vi.fn()} onImported={vi.fn()} />);
+    render(<ImportExportPanel workspaceId={1} onImported={vi.fn()} />);
 
     fireEvent.change(screen.getByPlaceholderText("...or paste YAML here"), { target: { value: "domains: []" } });
     fireEvent.click(screen.getByRole("button", { name: "Preview" }));
@@ -55,7 +55,7 @@ describe("ImportExportModal -- preview", () => {
     previewImportMock.mockResolvedValue(validPreview);
     applyImportMock.mockResolvedValue({ domainsCreated: 1, servicesCreated: 2, dependenciesCreated: 1 });
     const onImported = vi.fn();
-    render(<ImportExportModal workspaceId={1} onClose={vi.fn()} onImported={onImported} />);
+    render(<ImportExportPanel workspaceId={1} onImported={onImported} />);
 
     fireEvent.change(screen.getByPlaceholderText("...or paste YAML here"), { target: { value: "domains: []" } });
     fireEvent.click(screen.getByRole("button", { name: "Preview" }));

@@ -72,7 +72,7 @@ export function SearchJoinWorkspaceModal({ onClose, onJoined }: SearchJoinWorksp
                 {...fieldProps}
                 value={inviteCode}
                 onChange={(event) => setInviteCode(event.target.value)}
-                className="rounded border border-slate-300 px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+                className="rounded-control border border-rule px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
                 autoFocus
               />
             )}
@@ -100,7 +100,7 @@ export function SearchJoinWorkspaceModal({ onClose, onJoined }: SearchJoinWorksp
                 {...fieldProps}
                 value={stage.query}
                 onChange={(event) => setStage({ ...stage, query: event.target.value })}
-                className="w-full rounded border border-slate-300 px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+                className="w-full rounded-control border border-rule px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
                 autoFocus
               />
             )}
@@ -124,7 +124,7 @@ export function SearchJoinWorkspaceModal({ onClose, onJoined }: SearchJoinWorksp
           ) : (
             <ul className="space-y-2">
               {stage.results.map((workspace) => (
-                <li key={workspace.id} className="flex items-center justify-between rounded border border-slate-200 px-3 py-2 text-sm">
+                <li key={workspace.id} className="flex items-center justify-between rounded-control border border-rule px-3 py-2 text-sm">
                   <span className="text-slate-700">{workspace.name}</span>
                   <Button variant="secondary" onClick={() => setStage({ step: "join", workspace })}>
                     Join

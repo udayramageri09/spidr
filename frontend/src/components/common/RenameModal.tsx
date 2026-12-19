@@ -44,7 +44,7 @@ export function RenameModal({ title, label, initialValue, onClose, onSubmit }: R
               {...fieldProps}
               value={name}
               onChange={(event) => setName(event.target.value)}
-              className="rounded border border-slate-300 px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+              className="rounded-control border border-rule px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
               autoFocus
             />
           )}

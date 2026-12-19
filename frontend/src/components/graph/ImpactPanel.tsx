@@ -42,7 +42,7 @@ export function ImpactPanel({ workspaceId, nodes, reportState, onGenerate, onCle
 
   return (
     <aside
-      className="w-full shrink-0 rounded-lg border border-slate-200 p-4 lg:w-80"
+      className="w-full shrink-0 rounded-panel border border-rule p-4 lg:w-80"
       aria-label={`Impact analysis for workspace ${workspaceId}`}
     >
       <h2 className="text-base font-semibold text-slate-900">Blast-radius analysis</h2>
@@ -54,7 +54,7 @@ export function ImpactPanel({ workspaceId, nodes, reportState, onGenerate, onCle
           id="impact-root-service"
           value={selectedServiceId}
           onChange={(event) => setSelectedServiceId(event.target.value)}
-          className="rounded border border-slate-300 px-2 py-1.5 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+          className="rounded-control border border-rule px-2 py-1.5 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
         >
           {nodes.map((node) => (
             <option key={node.id} value={node.id}>
@@ -114,7 +114,7 @@ export function ImpactPanel({ workspaceId, nodes, reportState, onGenerate, onCle
                   {reportState.report.affectedServices.map((service) => (
                     <li key={service.id} className="flex items-center justify-between">
                       <span>{service.name}</span>
-                      <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">
+                      <span className="rounded-control bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">
                         {service.hopDepth === 1 ? "direct" : `${service.hopDepth} hops`}
                       </span>
                     </li>

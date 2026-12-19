@@ -1,13 +1,18 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { motion } from "motion/react";
 import { Plus, Settings, Users } from "lucide-react";
 import { listMyWorkspaces } from "../api/workspaces";
 import { clearToken } from "../lib/session";
 import { getApiErrorMessage } from "../lib/apiError";
 import { Button } from "../components/common/Button";
 import { EmptyState } from "../components/common/EmptyState";
+import { Logo } from "../components/common/Logo";
+import { ThemeToggle } from "../components/common/ThemeToggle";
+import { WorkspaceMiniMap } from "../components/workspace/WorkspaceMiniMap";
 import { CreateWorkspaceModal } from "../components/workspace/CreateWorkspaceModal";
 import { SearchJoinWorkspaceModal } from "../components/workspace/SearchJoinWorkspaceModal";
+import { hoverLift } from "../lib/motionConfig";
 import type { WorkspaceSummary } from "../types/api";
 
 type LoadState =
@@ -20,20 +25,21 @@ type PageModal = { kind: "none" } | { kind: "create" } | { kind: "join" };
 function WorkspaceList({ title, workspaces }: { title: string; workspaces: WorkspaceSummary[] }) {
   return (
     <section>
-      <h2 className="mb-2 text-lg font-semibold text-slate-900">{title}</h2>
+      <h2 className="mb-2 text-lg font-semibold text-ink">{title}</h2>
       {workspaces.length === 0 ? (
         <EmptyState message="No workspaces here yet." />
       ) : (
-        <ul className="space-y-2">
+        <ul className="grid gap-3 sm:grid-cols-2">
           {workspaces.map((workspace) => (
-            <li key={workspace.id}>
+            <motion.li key={workspace.id} {...hoverLift}>
               <Link
                 to={`/workspaces/${workspace.id}`}
-                className="block rounded border border-slate-200 px-4 py-3 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+                className="group block rounded-panel border border-rule bg-surface p-4 transition-colors duration-150 hover:border-ink/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
               >
-                {workspace.name}
+                <WorkspaceMiniMap seed={workspace.id} />
+                <p className="mt-2 font-medium text-ink">{workspace.name}</p>
               </Link>
-            </li>
+            </motion.li>
           ))}
         </ul>
       )}
@@ -62,10 +68,14 @@ export function DashboardPage() {
   }
 
   return (
-    <main className="min-h-screen bg-white p-6">
-      <div className="mx-auto max-w-2xl space-y-6">
+    <main className="min-h-screen bg-paper">
+      <header className="flex items-center justify-between border-b border-rule bg-surface px-6 py-4">
+        <Logo size={22} />
+        <ThemeToggle />
+      </header>
+      <div className="mx-auto max-w-3xl space-y-6 p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-semibold text-slate-900">Your workspaces</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight text-ink">Your workspaces</h1>
           <div className="flex items-center gap-2">
             <Button variant="secondary" onClick={() => setModal({ kind: "join" })}>
               <Users className="h-4 w-4" aria-hidden="true" />
@@ -87,10 +97,10 @@ export function DashboardPage() {
           </div>
         </div>
 
-        {state.status === "loading" && <p className="text-sm text-slate-500">Loading...</p>}
+        {state.status === "loading" && <p className="text-sm text-slate">Loading...</p>}
 
         {state.status === "error" && (
-          <p role="alert" className="text-sm text-red-600">
+          <p role="alert" className="text-sm text-alert">
             {state.message}
           </p>
         )}

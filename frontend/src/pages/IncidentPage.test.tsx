@@ -60,7 +60,7 @@ describe("IncidentPage", () => {
     postIncidentMock.mockResolvedValue(singleCauseResult());
     renderIncidentPage();
 
-    await screen.findByText("Payment");
+    await screen.findByRole("checkbox", { name: "Payment" });
     fireEvent.click(screen.getByRole("checkbox", { name: "Database" }));
     fireEvent.click(screen.getByRole("button", { name: "Run incident analysis" }));
 

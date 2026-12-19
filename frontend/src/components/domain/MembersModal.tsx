@@ -69,7 +69,7 @@ export function MembersModal({ workspaceId, domainId, domainName, canRemove, onC
               {state.members.map((member) => (
                 <li
                   key={member.id}
-                  className="flex items-center justify-between rounded border border-slate-200 px-3 py-2 text-sm"
+                  className="flex items-center justify-between rounded-control border border-rule px-3 py-2 text-sm"
                 >
                   <span className="text-slate-700">User #{member.userId}</span>
                   {canRemove && (

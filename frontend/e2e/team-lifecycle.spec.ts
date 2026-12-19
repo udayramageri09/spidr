@@ -5,6 +5,7 @@ import {
   createDomain,
   createWorkspace,
   joinWorkspaceAsDeveloper,
+  openServicesDrawer,
   registerAndLogIn,
   unique,
 } from "./helpers";
@@ -99,10 +100,17 @@ test("team lifecycle: workspace creation, developer invite + join, graph, and ro
     //     edit controls anywhere -- this is the UI mirroring the backend's
     //     authorization exactly (role-gating is UX only; the backend's own
     //     requireWorkspaceRole/requireDomainLead is what actually enforces
-    //     it, and would 403/404 any of these actions if attempted directly). ---
-    await expect(pageB.getByRole("button", { name: "Rename", exact: true })).toHaveCount(0);
-    await expect(pageB.getByRole("button", { name: "Delete", exact: true })).toHaveCount(0);
-    await expect(pageB.getByRole("button", { name: "Invite codes", exact: true })).toHaveCount(0);
+    //     it, and would 403/404 any of these actions if attempted directly).
+    //     Opening the overflow menu and the Services drawer first so these
+    //     checks actually exercise the role-gating, not just the fact that
+    //     B never opened either one. ---
+    await pageB.getByRole("button", { name: "Workspace actions", exact: true }).click();
+    await expect(pageB.getByRole("menuitem", { name: "Rename", exact: true })).toHaveCount(0);
+    await expect(pageB.getByRole("menuitem", { name: "Delete", exact: true })).toHaveCount(0);
+    await expect(pageB.getByRole("menuitem", { name: "Invite codes", exact: true })).toHaveCount(0);
+    await pageB.keyboard.press("Escape");
+
+    await openServicesDrawer(pageB);
     await expect(pageB.getByRole("button", { name: "Add dependency", exact: true })).toHaveCount(0);
     await expect(pageB.getByLabel(`Rename domain ${domainName}`)).toHaveCount(0);
     await expect(pageB.getByLabel(`Delete domain ${domainName}`)).toHaveCount(0);

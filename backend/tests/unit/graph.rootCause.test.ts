@@ -27,7 +27,7 @@ describe("inferRootCauses -- worked example: Payment and Checkout observed faili
         falsePositives: [],
         depth: 1,
         confidence: "HIGH",
-        evidence: "Explains 2/2 observed failure(s) within 1 hop(s); 0 unexplained; 0 unconfirmed/false-positive service(s) predicted.",
+        evidence: "Explains 2/2 observed failures within 1 hop; 0 unexplained; 0 unconfirmed/false-positive services predicted.",
       },
       {
         serviceId: 2, // Database: not observed failing, but its hypothesized failure explains both
@@ -38,7 +38,7 @@ describe("inferRootCauses -- worked example: Payment and Checkout observed faili
         falsePositives: [2],
         depth: 2,
         confidence: "MEDIUM",
-        evidence: "Explains 2/2 observed failure(s) within 2 hop(s); 0 unexplained; 1 unconfirmed/false-positive service(s) predicted.",
+        evidence: "Explains 2/2 observed failures within 2 hops; 0 unexplained; 1 unconfirmed/false-positive service predicted.",
       },
       {
         serviceId: 3, // Cache: tied with Database on every metric -- id tie-break puts it right after
@@ -49,7 +49,7 @@ describe("inferRootCauses -- worked example: Payment and Checkout observed faili
         falsePositives: [3],
         depth: 2,
         confidence: "MEDIUM",
-        evidence: "Explains 2/2 observed failure(s) within 2 hop(s); 0 unexplained; 1 unconfirmed/false-positive service(s) predicted.",
+        evidence: "Explains 2/2 observed failures within 2 hops; 0 unexplained; 1 unconfirmed/false-positive service predicted.",
       },
       {
         serviceId: 4, // Checkout: observed failing, but explains only itself (nothing depends on Checkout)
@@ -60,7 +60,7 @@ describe("inferRootCauses -- worked example: Payment and Checkout observed faili
         falsePositives: [],
         depth: 0,
         confidence: "MEDIUM",
-        evidence: "Explains 1/2 observed failure(s) within 0 hop(s); 1 unexplained; 0 unconfirmed/false-positive service(s) predicted.",
+        evidence: "Explains 1/2 observed failures within 0 hops; 1 unexplained; 0 unconfirmed/false-positive services predicted.",
       },
     ]);
   });
@@ -87,7 +87,7 @@ describe("inferRootCauses -- limitation: single-origin assumption (10-analysis-s
         falsePositives: [],
         depth: 0,
         confidence: "MEDIUM",
-        evidence: "Explains 1/2 observed failure(s) within 0 hop(s); 1 unexplained; 0 unconfirmed/false-positive service(s) predicted.",
+        evidence: "Explains 1/2 observed failures within 0 hops; 1 unexplained; 0 unconfirmed/false-positive services predicted.",
       },
       {
         serviceId: 3, // SearchService: symmetric to AuthService, tied and broken by serviceId
@@ -98,7 +98,7 @@ describe("inferRootCauses -- limitation: single-origin assumption (10-analysis-s
         falsePositives: [],
         depth: 0,
         confidence: "MEDIUM",
-        evidence: "Explains 1/2 observed failure(s) within 0 hop(s); 1 unexplained; 0 unconfirmed/false-positive service(s) predicted.",
+        evidence: "Explains 1/2 observed failures within 0 hops; 1 unexplained; 0 unconfirmed/false-positive services predicted.",
       },
       {
         serviceId: 2, // AuthDatabase: unobserved upstream cause, one false positive (itself) costs it the top rank
@@ -109,7 +109,7 @@ describe("inferRootCauses -- limitation: single-origin assumption (10-analysis-s
         falsePositives: [2],
         depth: 1,
         confidence: "MEDIUM",
-        evidence: "Explains 1/2 observed failure(s) within 1 hop(s); 1 unexplained; 1 unconfirmed/false-positive service(s) predicted.",
+        evidence: "Explains 1/2 observed failures within 1 hop; 1 unexplained; 1 unconfirmed/false-positive service predicted.",
       },
       {
         serviceId: 4, // SearchIndex: symmetric to AuthDatabase
@@ -120,7 +120,7 @@ describe("inferRootCauses -- limitation: single-origin assumption (10-analysis-s
         falsePositives: [4],
         depth: 1,
         confidence: "MEDIUM",
-        evidence: "Explains 1/2 observed failure(s) within 1 hop(s); 1 unexplained; 1 unconfirmed/false-positive service(s) predicted.",
+        evidence: "Explains 1/2 observed failures within 1 hop; 1 unexplained; 1 unconfirmed/false-positive service predicted.",
       },
     ]);
 
@@ -162,7 +162,7 @@ describe("inferRootCauses -- edge cases", () => {
       falsePositives: [5],
       depth: 0,
       confidence: "LOW",
-      evidence: "Explains 0/2 observed failure(s) within 0 hop(s); 2 unexplained; 1 unconfirmed/false-positive service(s) predicted.",
+      evidence: "Explains 0/2 observed failures within 0 hops; 2 unexplained; 1 unconfirmed/false-positive service predicted.",
     });
   });
 });

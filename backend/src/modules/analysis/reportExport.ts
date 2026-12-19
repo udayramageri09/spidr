@@ -1,5 +1,6 @@
 import type { HealthReportResult } from "./healthReport";
 import type { IncidentAnalysisResult } from "./incidentAnalysis";
+import { countWord } from "../../utils/pluralize";
 
 function csvEscape(value: string): string {
   if (value.includes(",") || value.includes('"') || value.includes("\n")) {
@@ -19,8 +20,8 @@ export function incidentReportToMarkdown(result: IncidentAnalysisResult): string
 
   lines.push("## Summary");
   lines.push(
-    `${result.failedServices.length} service(s) reported failing: ${result.failedServices.map((s) => s.name).join(", ") || "none"}. ` +
-      `${result.impact.affectedServiceCount} additional service(s) are affected.`,
+    `${countWord(result.failedServices.length, "service")} reported failing: ${result.failedServices.map((s) => s.name).join(", ") || "none"}. ` +
+      `${countWord(result.impact.affectedServiceCount, "additional service is", "additional services are")} affected.`,
   );
   lines.push("");
 
@@ -88,7 +89,9 @@ export function healthReportToMarkdown(result: HealthReportResult): string {
   lines.push("# Workspace Health Report", "");
 
   lines.push("## Summary");
-  lines.push(`${result.totalServices} service(s), ${result.totalDependencies} dependency edge(s), ${result.cycles.length} cycle(s) detected.`);
+  lines.push(
+    `${countWord(result.totalServices, "service")}, ${countWord(result.totalDependencies, "dependency edge")}, ${countWord(result.cycles.length, "cycle")} detected.`,
+  );
   lines.push("");
 
   lines.push("## Cycles");
@@ -103,7 +106,7 @@ export function healthReportToMarkdown(result: HealthReportResult): string {
   lines.push("");
 
   lines.push("## Longest Dependency Chain");
-  lines.push(`Length: ${result.longestChain.length} component(s), ${result.longestChain.totalServiceCount} service(s) total.`);
+  lines.push(`Length: ${countWord(result.longestChain.length, "component")}, ${countWord(result.longestChain.totalServiceCount, "service")} total.`);
   if (result.longestChain.chain.length > 0) {
     lines.push(result.longestChain.chain.map((component) => component.map((s) => s.name).join("/")).join(" -> "));
   }

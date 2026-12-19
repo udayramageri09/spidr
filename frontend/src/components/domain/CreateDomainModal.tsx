@@ -57,7 +57,7 @@ export function CreateDomainModal({ workspaceId, requiresInviteCode, onClose, on
           <span className="font-medium text-slate-900">{created.name}</span> is ready. You're its lead.
         </p>
         {created.developerInviteCode && (
-          <div className="mt-3 rounded bg-slate-50 p-3">
+          <div className="mt-3 rounded-control bg-slate-50 p-3">
             <p className="text-xs font-medium uppercase tracking-wide text-slate-500">Developer invite code</p>
             <p data-testid="developer-invite-code" className="mt-1 font-mono text-sm text-slate-900">
               {created.developerInviteCode}
@@ -86,7 +86,7 @@ export function CreateDomainModal({ workspaceId, requiresInviteCode, onClose, on
               {...fieldProps}
               value={name}
               onChange={(event) => setName(event.target.value)}
-              className="rounded border border-slate-300 px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+              className="rounded-control border border-rule px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
               autoFocus
             />
           )}
@@ -98,8 +98,8 @@ export function CreateDomainModal({ workspaceId, requiresInviteCode, onClose, on
               {...fieldProps}
               value={inviteCode}
               onChange={(event) => setInviteCode(event.target.value)}
-              placeholder={requiresInviteCode ? "Required to create a domain here" : "Not needed -- you already lead this workspace"}
-              className="rounded border border-slate-300 px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+              placeholder={requiresInviteCode ? "Required to create a domain here" : "Not needed — you already lead this workspace"}
+              className="rounded-control border border-rule px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
             />
           )}
         </FormField>

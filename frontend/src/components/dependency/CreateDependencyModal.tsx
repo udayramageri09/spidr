@@ -67,7 +67,7 @@ export function CreateDependencyModal({ workspaceId, nodes, onClose, onCreated }
               {...fieldProps}
               value={sourceId}
               onChange={(event) => setSourceId(event.target.value)}
-              className="rounded border border-slate-300 px-2 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+              className="rounded-control border border-rule px-2 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
             >
               {nodes.map((node) => (
                 <option key={node.id} value={node.id}>
@@ -84,7 +84,7 @@ export function CreateDependencyModal({ workspaceId, nodes, onClose, onCreated }
               {...fieldProps}
               value={targetId}
               onChange={(event) => setTargetId(event.target.value)}
-              className="rounded border border-slate-300 px-2 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+              className="rounded-control border border-rule px-2 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
             >
               {nodes.map((node) => (
                 <option key={node.id} value={node.id}>

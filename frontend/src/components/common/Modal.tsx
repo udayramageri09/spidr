@@ -7,6 +7,11 @@ interface ModalProps {
   title: string;
   onClose: () => void;
   children: ReactNode;
+  /** "drawer" slides in from the right edge instead of a centered dialog --
+   * the brief's "detail drawer slides over the map and never replaces it"
+   * (docs/design/design-brief.md §4). Shares this component's focus-trap/
+   * Escape/backdrop-click behavior rather than duplicating it. */
+  variant?: "dialog" | "drawer";
 }
 
 // Hand-rolled instead of a library dialog (CLAUDE.md §20 lists shadcn/ui etc.
@@ -15,7 +20,7 @@ interface ModalProps {
 // focus moves into the dialog on open, Tab/Shift+Tab cycle within it instead
 // of escaping to the page behind it, Escape and a backdrop click both close
 // it, and focus returns to whatever triggered it on close.
-export function Modal({ title, onClose, children }: ModalProps) {
+export function Modal({ title, onClose, children, variant = "dialog" }: ModalProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const previouslyFocused = useRef<HTMLElement | null>(null);
   const titleId = useId();
@@ -58,9 +63,15 @@ export function Modal({ title, onClose, children }: ModalProps) {
     };
   }, [onClose]);
 
+  const isDrawer = variant === "drawer";
+
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 p-4"
+      className={
+        isDrawer
+          ? "fixed inset-0 z-50 flex justify-end bg-black/20"
+          : "fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      }
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) {
           onClose();
@@ -72,17 +83,21 @@ export function Modal({ title, onClose, children }: ModalProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl"
+        className={
+          isDrawer
+            ? "h-full w-full max-w-sm overflow-y-auto rounded-l-panel bg-surface p-6 shadow-xl motion-safe:animate-[spidr-drawer-in_200ms_cubic-bezier(0.2,0.8,0.2,1)] sm:max-w-md"
+            : "w-full max-w-md rounded-panel bg-surface p-6 shadow-xl motion-safe:animate-[spidr-modal-in_200ms_cubic-bezier(0.2,0.8,0.2,1)]"
+        }
       >
         <div className="mb-4 flex items-center justify-between">
-          <h2 id={titleId} className="text-lg font-semibold text-slate-900">
+          <h2 id={titleId} className="text-lg font-semibold text-ink">
             {title}
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close dialog"
-            className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-900"
+            className="flex h-9 w-9 items-center justify-center rounded-control text-slate transition-colors duration-150 hover:bg-paper hover:text-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           >
             <X className="h-5 w-5" aria-hidden="true" />
           </button>

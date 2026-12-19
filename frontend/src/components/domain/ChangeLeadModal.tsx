@@ -72,7 +72,7 @@ export function ChangeLeadModal({ workspaceId, domainId, domainName, onClose, on
               <ul className="space-y-2">
                 {state.members.map((member) => (
                   <li key={member.id}>
-                    <label className="flex cursor-pointer items-center gap-2 rounded border border-slate-200 px-3 py-2 text-sm hover:bg-slate-50">
+                    <label className="flex cursor-pointer items-center gap-2 rounded-control border border-rule px-3 py-2 text-sm hover:bg-paper">
                       <input
                         type="radio"
                         name="new-lead"

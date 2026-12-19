@@ -4,6 +4,8 @@ import { exportHealth, getHealth } from "../api/analysis";
 import { getWorkspaceGraph } from "../api/workspaces";
 import { getApiErrorMessage } from "../lib/apiError";
 import { downloadFile } from "../utils/downloadFile";
+import { countWord } from "../utils/pluralize";
+import { AppShell } from "../components/layout/AppShell";
 import { GraphCanvas } from "../components/graph/GraphCanvas";
 import { RecommendationCard } from "../components/analysis/RecommendationCard";
 import { DownloadMenu } from "../components/analysis/DownloadMenu";
@@ -78,19 +80,19 @@ export function HealthDashboardPage() {
 
   if (state.status === "loading") {
     return (
-      <main className="min-h-screen bg-white p-6">
-        <p className="text-sm text-slate-500">Loading...</p>
+      <main className="min-h-screen bg-paper p-6">
+        <p className="text-sm text-slate">Loading...</p>
       </main>
     );
   }
 
   if (state.status === "error") {
     return (
-      <main className="min-h-screen bg-white p-6">
-        <Link to={`/workspaces/${workspaceId}`} className="text-sm text-slate-600 underline">
+      <main className="min-h-screen bg-paper p-6">
+        <Link to={`/workspaces/${workspaceId}`} className="text-sm text-slate underline">
           Back to workspace
         </Link>
-        <p role="alert" className="mt-4 text-sm text-red-600">
+        <p role="alert" className="mt-4 text-sm text-alert">
           {state.message}
         </p>
       </main>
@@ -100,34 +102,30 @@ export function HealthDashboardPage() {
   const { health, graph } = state;
 
   return (
-    <main className="min-h-screen bg-white p-6">
-      <div className="mx-auto max-w-6xl space-y-6">
-        <Link to={`/workspaces/${workspaceId}`} className="text-sm text-slate-600 underline">
-          Back to workspace
-        </Link>
-
+    <AppShell workspaceId={workspaceId}>
+      <div className="space-y-6 p-4 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-semibold text-slate-900">Health dashboard -- {graph.name}</h1>
+          <h1 className="text-2xl font-semibold text-ink">Health dashboard</h1>
           <DownloadMenu onDownload={handleDownload} downloadingFormat={downloadingFormat} printHref={`/workspaces/${workspaceId}/health/print`} />
         </div>
 
-        <p className="text-sm text-slate-600">
-          {health.totalServices} service(s), {health.totalDependencies} dependency edge(s), {health.cycles.length} cycle(s) detected.
+        <p className="text-sm text-slate">
+          {countWord(health.totalServices, "service")}, {countWord(health.totalDependencies, "dependency edge", "dependency edges")},{" "}
+          {countWord(health.cycles.length, "cycle")} detected.
         </p>
 
-        {graph.nodes.length > 0 && (
-          <GraphCanvas nodes={graph.nodes} edges={graph.edges} cycleMemberIds={cycleMemberIds} domainTint />
-        )}
-
+        {/* Findings first (design-brief.md §1.1 "Clarity"): top risks / single
+            points of failure, cycles, longest chain and recommendations all
+            land above the fold; the map itself is a supporting view below. */}
         <div className="grid gap-6 lg:grid-cols-2">
-          <section aria-label="Critical services">
-            <h2 className="text-lg font-semibold text-slate-900">Critical services (by blast radius)</h2>
+          <section aria-label="Single points of failure">
+            <h2 className="text-lg font-semibold text-slate-900">Single points of failure (by blast radius)</h2>
             {health.criticalityRanking.length > 0 ? (
               <ul className="mt-2 space-y-1 text-sm">
                 {health.criticalityRanking.map((c) => (
-                  <li key={c.serviceId} className="flex items-center justify-between rounded border border-slate-200 px-2.5 py-1.5">
+                  <li key={c.serviceId} className="flex items-center justify-between rounded-control border border-rule px-2.5 py-1.5">
                     <span>{c.serviceName}</span>
-                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">{c.blastRadiusSize} affected</span>
+                    <span className="rounded-control bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">{c.blastRadiusSize} affected</span>
                   </li>
                 ))}
               </ul>
@@ -136,14 +134,14 @@ export function HealthDashboardPage() {
             )}
           </section>
 
-          <section aria-label="Risk ranking">
-            <h2 className="text-lg font-semibold text-slate-900">Risk ranking</h2>
+          <section aria-label="Top risks">
+            <h2 className="text-lg font-semibold text-slate-900">Top risks</h2>
             {health.riskRanking.length > 0 ? (
               <ul className="mt-2 space-y-1 text-sm">
                 {health.riskRanking.map((r) => (
-                  <li key={r.serviceId} className="flex items-center justify-between rounded border border-slate-200 px-2.5 py-1.5">
+                  <li key={r.serviceId} className="flex items-center justify-between rounded-control border border-rule px-2.5 py-1.5">
                     <span>{r.serviceName}</span>
-                    <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">risk {r.riskScore}</span>
+                    <span className="rounded-control bg-slate-100 px-1.5 py-0.5 text-xs text-slate-600">risk {r.riskScore}</span>
                   </li>
                 ))}
               </ul>
@@ -152,6 +150,26 @@ export function HealthDashboardPage() {
             )}
           </section>
         </div>
+
+        <section aria-label="Cycles">
+          <h2 className="text-lg font-semibold text-slate-900">Cycles</h2>
+          {health.cycles.length > 0 ? (
+            <ul className="mt-2 space-y-1 text-sm">
+              {health.cycles.map((cycle, index) => (
+                <li key={index} className="rounded-control border border-rule px-2.5 py-1.5 text-slate-700">
+                  {/* A cycle is only a cycle because it closes -- repeat the
+                      first member's name at the end (A -> B -> A) so the
+                      chain actually reads as one, instead of looking like an
+                      ordinary, open chain (second-pass follow-up #3). */}
+                  {[...cycle.members.map((m) => m.name), cycle.members[0].name].join(" → ")}
+                  {cycle.hasCriticalMember && <span className="ml-2 text-xs text-alert">includes a critical service</span>}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-2 text-sm text-slate-500">No cycles detected.</p>
+          )}
+        </section>
 
         <section aria-label="Longest dependency chain">
           <h2 className="text-lg font-semibold text-slate-900">Longest dependency chain</h2>
@@ -159,7 +177,7 @@ export function HealthDashboardPage() {
             <p className="mt-2 text-sm text-slate-700">
               {health.longestChain.chain.map((component) => component.map((s) => s.name).join("/")).join(" → ")}
               <span className="ml-2 text-xs text-slate-500">
-                ({health.longestChain.length} step(s), {health.longestChain.totalServiceCount} service(s) total)
+                ({countWord(health.longestChain.length, "step")}, {countWord(health.longestChain.totalServiceCount, "service")} total)
               </span>
             </p>
           ) : (
@@ -172,23 +190,15 @@ export function HealthDashboardPage() {
           {health.ownershipGaps.length > 0 ? (
             <ul className="mt-2 space-y-1 text-sm">
               {health.ownershipGaps.map((gap) => (
-                <li key={gap.serviceId} className="flex items-center justify-between rounded border border-amber-200 bg-amber-50 px-2.5 py-1.5">
+                <li key={gap.serviceId} className="flex items-center justify-between rounded-control border border-amber-200 bg-amber-50 px-2.5 py-1.5">
                   <span>{gap.serviceName}</span>
-                  <span className="text-xs text-amber-800">{gap.tier} tier -- no on-call contact</span>
+                  <span className="text-xs text-amber-800">{gap.tier} tier — no on-call contact</span>
                 </li>
               ))}
             </ul>
           ) : (
             <p className="mt-2 text-sm text-slate-500">No CRITICAL or HIGH tier services are missing an on-call contact.</p>
           )}
-        </section>
-
-        <section aria-label="What-if simulation">
-          <h2 className="text-lg font-semibold text-slate-900">What-if simulation</h2>
-          <p className="mt-1 text-sm text-slate-500">Apply a suggested fix in simulation -- nothing here writes to the workspace.</p>
-          <div className="mt-2">
-            <WhatIfPanel workspaceId={workspaceId} fixes={fixes} />
-          </div>
         </section>
 
         <section aria-label="Recommendations">
@@ -200,7 +210,26 @@ export function HealthDashboardPage() {
             {health.recommendations.length === 0 && <p className="text-sm text-slate-500">No findings required a recommendation.</p>}
           </ul>
         </section>
+
+        <section aria-label="What-if simulation">
+          <h2 className="text-lg font-semibold text-slate-900">What-if simulation</h2>
+          <p className="mt-1 text-sm text-slate-500">Apply a suggested fix in simulation — nothing here writes to the workspace.</p>
+          <div className="mt-2">
+            <WhatIfPanel workspaceId={workspaceId} fixes={fixes} />
+          </div>
+        </section>
+
+        <section aria-label="Map">
+          <h2 className="text-lg font-semibold text-slate-900">Map</h2>
+          {graph.nodes.length > 0 ? (
+            <div className="mt-2">
+              <GraphCanvas nodes={graph.nodes} edges={graph.edges} cycleMemberIds={cycleMemberIds} />
+            </div>
+          ) : (
+            <p className="mt-2 text-sm text-slate-500">No services in this workspace yet.</p>
+          )}
+        </section>
       </div>
-    </main>
+    </AppShell>
   );
 }

@@ -67,7 +67,7 @@ export function GraphToolsPanel({ workspaceId, nodes, onFocusChange, onPathChang
   }
 
   return (
-    <div className="flex flex-col gap-4 rounded-lg border border-slate-200 p-4 sm:flex-row sm:gap-8">
+    <div className="flex flex-col gap-4 rounded-panel border border-rule p-4 sm:flex-row sm:gap-8">
       <form onSubmit={handleFocus} className="flex flex-1 flex-col gap-2">
         <h3 className="text-sm font-semibold text-slate-900">Focus mode</h3>
         <div className="flex flex-wrap items-center gap-2">
@@ -75,7 +75,7 @@ export function GraphToolsPanel({ workspaceId, nodes, onFocusChange, onPathChang
             aria-label="Focus on service"
             value={focusServiceId}
             onChange={(event) => setFocusServiceId(event.target.value)}
-            className="rounded border border-slate-300 px-2 py-1.5 text-sm"
+            className="rounded-control border border-rule px-2 py-1.5 text-sm"
           >
             <option value="">Select a service...</option>
             {nodes.map((node) => (
@@ -92,7 +92,7 @@ export function GraphToolsPanel({ workspaceId, nodes, onFocusChange, onPathChang
               max={10}
               value={focusHops}
               onChange={(event) => setFocusHops(Number(event.target.value))}
-              className="w-16 rounded border border-slate-300 px-2 py-1.5 text-sm"
+              className="w-16 rounded-control border border-rule px-2 py-1.5 text-sm"
             />
           </label>
           <Button type="submit" variant="secondary" disabled={!focusServiceId}>
@@ -114,7 +114,7 @@ export function GraphToolsPanel({ workspaceId, nodes, onFocusChange, onPathChang
       <form onSubmit={handlePath} className="flex flex-1 flex-col gap-2">
         <h3 className="text-sm font-semibold text-slate-900">Path finder</h3>
         <div className="flex flex-wrap items-center gap-2">
-          <select aria-label="From service" value={fromId} onChange={(event) => setFromId(event.target.value)} className="rounded border border-slate-300 px-2 py-1.5 text-sm">
+          <select aria-label="From service" value={fromId} onChange={(event) => setFromId(event.target.value)} className="rounded-control border border-rule px-2 py-1.5 text-sm">
             <option value="">From...</option>
             {nodes.map((node) => (
               <option key={node.id} value={node.id}>
@@ -123,7 +123,7 @@ export function GraphToolsPanel({ workspaceId, nodes, onFocusChange, onPathChang
             ))}
           </select>
           <span className="text-slate-400">&rarr;</span>
-          <select aria-label="To service" value={toId} onChange={(event) => setToId(event.target.value)} className="rounded border border-slate-300 px-2 py-1.5 text-sm">
+          <select aria-label="To service" value={toId} onChange={(event) => setToId(event.target.value)} className="rounded-control border border-rule px-2 py-1.5 text-sm">
             <option value="">To...</option>
             {nodes.map((node) => (
               <option key={node.id} value={node.id}>
@@ -145,7 +145,7 @@ export function GraphToolsPanel({ workspaceId, nodes, onFocusChange, onPathChang
             {pathError}
           </p>
         )}
-        {pathResult === "not-found" && <p className="text-xs text-slate-500">No path -- nothing points that way.</p>}
+        {pathResult === "not-found" && <p className="text-xs text-slate-500">No path — nothing points that way.</p>}
         {pathResult !== null && pathResult !== "not-found" && (
           <p className="text-xs text-slate-700">{pathResult.names.join(" → ")}</p>
         )}
